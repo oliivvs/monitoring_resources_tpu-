@@ -1,0 +1,59 @@
+
+name: TPU Monitoring Docker Persistence
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  persistence:
+    name: SQLite persistence after Docker recreation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check Docker
+        run: |
+          docker version
+          docker compose version
+
+      - name: Run Docker persistence test
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p test_reports
+
+          python -m scripts.n30_docker_persistence \
+            | tee test_reports/n30_persistence.txt
+
+          grep -Fxq \
+            "N30: SUCCESS" \
+            test_reports/n30_persistence.txt
+
+      - name: Upload persistence report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-persistence-results
+          path: test_reports/
+          if-no-files-found: warn
+          retention-days: 14
