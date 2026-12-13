@@ -398,10 +398,10 @@ def verify_database(
             """)
         ).scalar_one_or_none()
 
-    if revision != "005_source_sequence":
+    # Миграция 006 добавляет таблицу GUID, схема Inbox в ней не меняется.
+    if revision not in ("005_source_sequence", "006_resource_external_ids"):
         raise RuntimeError(
-            "SQLite не соответствует миграции "
-            "005_source_sequence"
+            "Для Oracle Inbox требуется схема SQLite версии 005 или 006"
         )
 
 

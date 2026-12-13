@@ -131,6 +131,7 @@ required = {
     "inbox_events",
     "resource_source_mappings",
     "resource_source_sequences",
+    "resource_external_ids",
 }
 
 conn = sqlite3.connect(path)
@@ -154,7 +155,7 @@ try:
         "SELECT version_num FROM alembic_version"
     ).fetchone()[0]
 
-    if version != "005_source_sequence":
+    if version != "006_resource_external_ids":
         raise RuntimeError(
             f"Неверная версия миграции: {version}"
         )
@@ -178,8 +179,8 @@ try:
         )
 
     print(
-        "PASS: миграции 001-005, "
-        "11 предметных таблиц, "
+        "PASS: миграции 001-006, "
+        f"{len(required)} предметных таблиц, "
         "целостность SQLite"
     )
 
