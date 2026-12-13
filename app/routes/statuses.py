@@ -11,6 +11,8 @@ from app.database import get_read_connection
 from app.security_tokens import require_read_token
 from shared.schemas import CheckType, ResourceStatus
 
+SQLITE_MAX_OFFSET = 2**63 - 1
+
 
 class CurrentStatusItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -27,7 +29,7 @@ class CurrentStatusItem(BaseModel):
 class StatusesPage(BaseModel):
     items: list[CurrentStatusItem]
     limit: int = Field(ge=1, le=100)
-    offset: int = Field(ge=0)
+    offset: int = Field(ge=0, le=SQLITE_MAX_OFFSET)
     has_more: bool
 
 
@@ -42,7 +44,7 @@ router = APIRouter(prefix="/api/v1", tags=["Внешний API статусов"
 )
 def get_statuses(
     limit: int = Query(default=50, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
+    offset: int = Query(default=0, ge=0, le=SQLITE_MAX_OFFSET),
     conn: Connection = Depends(get_read_connection),
 ) -> StatusesPage:
     """Возвращает ВСЕ ресурсы, в т.ч. inactive, но без target/IP/error."""

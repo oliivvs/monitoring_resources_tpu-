@@ -1,6 +1,7 @@
 
 """Отправка событий из Outbox во внешний HTTP API."""
 
+import logging
 import math
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -11,6 +12,8 @@ from sqlalchemy.engine import Engine
 from app.config import AppSettings
 from db.session import write_transaction
 from services.events import claim_one_event, finish_delivery
+
+logger = logging.getLogger(__name__)
 
 
 def parse_retry_after(value: str | None, now: datetime) -> int | None:
@@ -116,7 +119,7 @@ def send_one_event(
     retry_after = parse_retry_after(retry_after_header, finished_at)
 
     with write_transaction(engine) as conn:
-        return finish_delivery(
+        outcome = finish_delivery(
             conn,
             event_id=event["event_id"],
             worker_id=worker_id,
@@ -125,3 +128,14 @@ def send_one_event(
             retry_after_seconds=retry_after,
             now=finished_at,
         )
+
+    # Объявляем результат только после успешного commit. В сетевой ошибке
+    # сохраняется только имя класса исключения, без запроса и его содержимого.
+    logger.log(
+        logging.INFO if outcome == "SENT" else logging.WARNING,
+        "Sender outcome=%s http_status=%s network_error=%s",
+        outcome,
+        http_status if http_status is not None else "-",
+        error_message if http_status is None else "-",
+    )
+    return outcome
