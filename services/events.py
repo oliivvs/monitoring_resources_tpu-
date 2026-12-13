@@ -146,8 +146,12 @@ def enqueue_heartbeat_if_due(
                 r.name,
                 r.active,
                 s.current_status,
-                s.last_heartbeat_enqueued_at,
-                s.status_changed_at,
+                COALESCE(
+                    s.last_heartbeat_enqueued_at,
+                    s.status_changed_at,
+                    (SELECT MIN(checked_at) FROM check_results
+                     WHERE resource_id = r.id AND config_version_id = c.id)
+                ) AS heartbeat_since,
                 c.check_type,
                 c.heartbeat_interval_seconds
             FROM resources r
@@ -186,17 +190,13 @@ def enqueue_heartbeat_if_due(
     if not last_check:
         return None
 
-    last_event_at = (
-        state["last_heartbeat_enqueued_at"]
-        or state["status_changed_at"]
-        or last_check["checked_at"]
-    )
-
+    # До первого подтверждённого статуса отсчитываем интервал от первой
+    # проверки этой версии. В само событие всегда идёт последняя проверка.
     interval = timedelta(
         seconds=state["heartbeat_interval_seconds"]
     )
 
-    if now < from_utc_iso(last_event_at) + interval:
+    if now < from_utc_iso(state["heartbeat_since"]) + interval:
         return None
 
     context = StatusEventContext(

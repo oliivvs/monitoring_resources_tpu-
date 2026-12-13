@@ -32,6 +32,13 @@ def test_compose_overlay_uses_existing_database_and_migration():
 
     worker = overlay["services"]["heartbeat"]
 
+    assert overlay["services"]["sender"]["depends_on"]["heartbeat"] == {
+        "condition": "service_started"
+    }
+    for service in ("migrate", "api", "scheduler", "sender"):
+        assert "monitoring-data:/data" in base["services"][service]["volumes"]
+    assert worker["environment"]["MONITORING_DATABASE_URL"] == "sqlite:////data/monitoring.db"
+
     assert (
         worker["depends_on"]["migrate"]["condition"]
         == "service_completed_successfully"
@@ -95,13 +102,12 @@ class FakeWorker:
 
 
 @pytest.mark.asyncio
-async def test_sigterm_requests_graceful_shutdown():
+@pytest.mark.parametrize("stop_signal", [signal.SIGTERM, signal.SIGINT])
+async def test_signal_requests_graceful_shutdown(stop_signal):
     loop = FakeLoop()
     worker = FakeWorker()
 
-    worker.on_run = lambda: loop.handlers[
-        signal.SIGTERM
-    ]()
+    worker.on_run = lambda: loop.handlers[stop_signal]()
 
     await runner.run_worker(worker, loop=loop)
 

@@ -129,6 +129,52 @@ def test_no_real_checks_no_heartbeat(engine):
     assert batch.queued == 0
 
 
+def test_frequent_checks_do_not_postpone_first_unknown_heartbeat(engine):
+    with write_transaction(engine) as conn:
+        version = upsert_configuration(
+            conn,
+            ResourceConfig(
+                id="unstable",
+                name="Портал",
+                check_type="HTTP",
+                target="https://example.org",
+                interval_seconds=60,
+                heartbeat_interval_seconds=75,
+            ),
+            now=BASE,
+        )
+        # Успех и сбой подряд не подтверждают ни UP, ни DOWN.
+        for second, code in [(1, 200), (61, 503)]:
+            apply_check_result(
+                conn,
+                result=CheckResultIn(
+                    resource_id="unstable",
+                    config_version_id=version,
+                    checked_at=BASE + timedelta(seconds=second),
+                    success=code == 200,
+                    http_status_code=code,
+                ),
+            )
+
+    assert enqueue_due_heartbeats(engine, now=BASE + timedelta(seconds=75)).queued == 0
+    assert enqueue_due_heartbeats(engine, now=BASE + timedelta(seconds=76)).queued == 1
+    payload = json.loads(heartbeat_rows(engine)[0]["payload_json"])
+    assert payload["status"] == "UNKNOWN"
+    assert payload["checked_at"] == to_utc_iso(BASE + timedelta(seconds=61))
+
+
+def test_stopped_checks_do_not_refresh_checked_at_or_create_transitions(engine):
+    create_resource(engine)
+    for seconds in (76, 151, 226, 301, 376):
+        assert enqueue_due_heartbeats(engine, now=BASE + timedelta(seconds=seconds)).queued == 1
+
+    checked = to_utc_iso(BASE + timedelta(seconds=1))
+    for row in heartbeat_rows(engine):
+        assert json.loads(row["payload_json"])["checked_at"] == checked
+    with read_transaction(engine) as conn:
+        assert conn.scalar(text("SELECT count(*) FROM status_transitions")) == 1
+
+
 def test_inactive_resource_is_not_enqueued(engine):
     create_resource(engine)
     with write_transaction(engine) as conn:

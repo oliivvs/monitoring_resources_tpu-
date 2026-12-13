@@ -11,6 +11,7 @@ from sqlalchemy.engine import Engine
 
 from checks.config_loader import load_resources
 from db.session import write_transaction
+from integrations.oko.resource_mapping import validate_oko_resources
 from services.resources import upsert_configuration
 
 
@@ -39,6 +40,8 @@ class ImportReport:
 def import_resources_file(
     engine: Engine,
     path: str | Path,
+    *,
+    oko_mapping: Path | None = None,
 ) -> ImportReport:
     """Импортируем весь файл в одной транзакции.
 
@@ -47,6 +50,8 @@ def import_resources_file(
     """
     # Сначала полностью проверяем файл, не изменяя SQLite.
     resource_file = load_resources(path)
+    if oko_mapping is not None:
+        validate_oko_resources(resource_file, oko_mapping)
     imported: list[ImportItem] = []
 
     with write_transaction(engine) as conn:
