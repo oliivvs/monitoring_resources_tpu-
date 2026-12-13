@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import base64
 import importlib
 import json
 from datetime import datetime, timedelta, timezone
@@ -22,6 +23,7 @@ from app.main import app
 from app.security_tokens import get_settings
 from app.config import AppSettings
 from db.session import initialize, make_engine, read_transaction, write_transaction
+from integrations.tpu.erp_queue_models import ErpQueueSchema
 
 READ_TOKEN = "demo-read-token"
 SYNC_TOKEN = "demo-oracle-token"
@@ -121,6 +123,44 @@ def test_get_read_requires_own_token_and_no_targets(api):
     }]
     for secret in ("target","error", "127.0.0.1", READ_TOKEN, SYNC_TOKEN):
         assert secret not in r.text
+
+
+@pytest.mark.parametrize("kontur", ["dev", "prod"])
+def test_oracle_rejects_erp_queue_without_changing_status(api, monkeypatch, kontur):
+    """Оболочка ErpQueue не должна попадать в Inbox через вход Oracle Sync."""
+    client, engine = api
+    monkeypatch.setenv("MONITORING_TPU_ENVIRONMENT", kontur)
+    assert app.dependency_overrides[get_settings]().tpu_environment == kontur
+    seed_resource(engine, "web-a", status="UP")
+    statuses = "/api/v1/statuses"
+    assert client.get(statuses, headers=auth(SYNC_TOKEN)).status_code == 401
+    before = client.get(statuses, headers=auth(READ_TOKEN))
+    assert before.status_code == 200
+    assert before.json()["items"][0]["status"] == "UP"
+
+    envelope = ErpQueueSchema(
+        queueName="resources",
+        type="server",
+        kontur=kontur,
+        action="DELETE",
+        payloadType="application/json",
+        payload=base64.b64encode(b'{"id":"web-a"}').decode("ascii"),
+    )
+    rejected = client.post(
+        "/api/v1/integrations/tpu/resource-events",
+        headers=auth(SYNC_TOKEN),
+        json=envelope.model_dump(by_alias=True),
+    )
+    assert rejected.status_code == 422
+    assert envelope.payload not in rejected.text
+
+    after = client.get(statuses, headers=auth(READ_TOKEN))
+    assert after.status_code == 200
+    assert after.json() == before.json()
+    with read_transaction(engine) as conn:
+        assert conn.scalar(text("SELECT COUNT(*) FROM inbox_events")) == 0
+        assert conn.scalar(text("SELECT COUNT(*) FROM status_transitions")) == 0
+        assert conn.scalar(text("SELECT COUNT(*) FROM outbox_events")) == 0
 
 
 def test_get_pagination_and_timestamps(api):

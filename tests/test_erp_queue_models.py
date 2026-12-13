@@ -1,8 +1,12 @@
 import json
+import os
+from unittest.mock import patch
 
 import pytest
 from pydantic import ValidationError
 
+from app.config import AppSettings
+from integrations.tpu.environment import TpuEnvironmentMismatch, validate_environment
 from integrations.tpu.erp_queue_models import ErpQueueSchema
 
 
@@ -24,6 +28,22 @@ def test_json_aliases_and_metadata_round_trip(kontur):
     assert message.message_type == data["type"]
     assert message.payload_type == data["payloadType"]
     assert message.model_dump(by_alias=True) == data
+
+
+@pytest.mark.parametrize("application", ["dev", "prod"])
+@pytest.mark.parametrize("source", ["dev", "prod"])
+def test_message_environment_matches_settings(application, source):
+    with patch.dict(os.environ, {"MONITORING_TPU_ENVIRONMENT": application}, clear=True):
+        settings = AppSettings(_env_file=None)
+    raw = json.dumps({**MESSAGE, "kontur": source}).encode("utf-8")
+    message = ErpQueueSchema.model_validate_json(raw)
+    assert settings.tpu_environment == application
+    assert message.kontur == source
+    if source == application:
+        assert validate_environment(message.kontur, settings.tpu_environment) is None
+    else:
+        with pytest.raises(TpuEnvironmentMismatch):
+            validate_environment(message.kontur, settings.tpu_environment)
 
 
 @pytest.mark.parametrize("code, name", [(1, "INSERT"), (2, "DELETE"), (3, "UPDATE")])
