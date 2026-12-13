@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
@@ -467,3 +468,65 @@ def finish_delivery(
     )
 
     return status
+
+
+@dataclass(frozen=True)
+class FailedEventFilter:
+    """Одно событие или события ресурса за период создания [начало, конец)."""
+
+    event_id: UUID | None = None
+    resource_id: str | None = None
+    from_utc: datetime | None = None
+    to_utc: datetime | None = None
+
+    def condition(self) -> tuple[str, dict[str, str]]:
+        # Значения передаются отдельно от SQL. Выбрать всю очередь нельзя.
+        if self.event_id is not None:
+            if any(x is not None for x in (self.resource_id, self.from_utc, self.to_utc)):
+                raise ValueError("Для event_id нельзя задавать ресурс или период")
+            return "event_id = :eid", {"eid": str(self.event_id)}
+
+        if not self.resource_id or self.resource_id != self.resource_id.strip():
+            raise ValueError("Укажите точный resource_id без пробелов по краям")
+        if self.from_utc is None or self.to_utc is None:
+            raise ValueError("Для ресурса нужны обе границы периода")
+        start = to_utc_iso(self.from_utc)
+        end = to_utc_iso(self.to_utc)
+        if start >= end:
+            raise ValueError("Начало периода должно быть раньше конца")
+        return (
+            "resource_id = :rid AND created_at >= :start AND created_at < :end",
+            {"rid": self.resource_id, "start": start, "end": end},
+        )
+
+
+def count_failed_events(conn: Connection, scope: FailedEventFilter) -> int:
+    condition, params = scope.condition()
+    return conn.execute(
+        text(f"SELECT count(*) FROM outbox_events WHERE delivery_status = 'FAILED' AND {condition}"),
+        params,
+    ).scalar_one()
+
+
+def requeue_failed_events(
+    conn: Connection, scope: FailedEventFilter, *, confirm: bool = False
+) -> int:
+    """Вернуть FAILED в очередь. История и сквозной номер попытки сохраняются."""
+    condition, params = scope.condition()
+    if scope.event_id is None and not confirm:
+        raise ValueError("Для группы событий требуется подтверждение")
+    if not conn.in_transaction() or not conn.info.get("write_mode"):
+        raise RuntimeError("Для возврата в очередь нужна write_transaction")
+
+    # NULL в next_attempt_at разрешает Sender сразу забрать событие.
+    result = conn.execute(
+        text(f"""
+            UPDATE outbox_events
+            SET delivery_status = 'PENDING', next_attempt_at = NULL,
+                last_error = NULL, delivered_at = NULL,
+                lease_owner = NULL, lease_until = NULL
+            WHERE delivery_status = 'FAILED' AND {condition}
+        """),
+        params,
+    )
+    return result.rowcount
