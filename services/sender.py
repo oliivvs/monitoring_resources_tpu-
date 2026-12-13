@@ -2,7 +2,7 @@
 """Отправка событий из Outbox во внешний HTTP API."""
 
 import math
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
 import httpx
@@ -20,17 +20,19 @@ def parse_retry_after(value: str | None, now: datetime) -> int | None:
 
     value = value.strip()
 
-    if value.isdecimal():
-        return int(value)
-
     try:
-        retry_at = parsedate_to_datetime(value)
+        if value.isascii() and value.isdecimal():
+            seconds = int(value)
+        else:
+            retry_at = parsedate_to_datetime(value)
+            if retry_at.tzinfo is None:
+                return None
+            seconds = max(0, math.ceil((retry_at - now).total_seconds()))
 
-        if retry_at.tzinfo is None:
+        # Проверяем, что дату следующей попытки можно сохранить в Outbox.
+        if timedelta(seconds=seconds) > datetime.max.replace(tzinfo=now.tzinfo) - now:
             return None
-
-        seconds = (retry_at - now).total_seconds()
-        return max(0, math.ceil(seconds))
+        return seconds
     except (TypeError, ValueError, OverflowError):
         return None
 
@@ -50,16 +52,7 @@ def send_one_event(
     """
 
     # Проверяем настройки до резервирования события.
-    if settings.event_post_url is None:
-        raise ValueError("Не задан MONITORING_EVENT_POST_URL")
-
-    if settings.event_token is None:
-        raise ValueError("Не задан MONITORING_EVENT_TOKEN")
-
-    token = settings.event_token.get_secret_value()
-
-    if not token.strip():
-        raise ValueError("Токен отправки событий пуст")
+    url, token = settings.sender_destination()
 
     started_at = now or datetime.now(timezone.utc)
 
@@ -81,14 +74,13 @@ def send_one_event(
         return None
 
     headers = {
-        "Authorization": f"Bearer {token}",
+        "Authorization": f"Bearer {token.get_secret_value()}",
         "Content-Type": "application/json",
     }
 
-    url = str(settings.event_post_url)
     http_status = None
     error_message = None
-    retry_after = None
+    retry_after_header = None
 
     def post_event(http_client: httpx.Client) -> httpx.Response:
         return http_client.post(
@@ -102,7 +94,7 @@ def send_one_event(
     # Важно: во время HTTP-запроса транзакция БД закрыта.
     try:
         if client is None:
-            with httpx.Client() as http_client:
+            with httpx.Client(verify=True, follow_redirects=False) as http_client:
                 response = post_event(http_client)
         else:
             response = post_event(client)
@@ -113,10 +105,7 @@ def send_one_event(
             error_message = f"HTTP {http_status}"
 
         if http_status == 429:
-            retry_after = parse_retry_after(
-                response.headers.get("Retry-After"),
-                now or datetime.now(timezone.utc),
-            )
+            retry_after_header = response.headers.get("Retry-After")
 
     except httpx.RequestError as exc:
         # Не сохраняем текст исключения: он может содержать секреты.
@@ -124,6 +113,7 @@ def send_one_event(
 
     # После запроса отдельно фиксируем результат доставки.
     finished_at = now or datetime.now(timezone.utc)
+    retry_after = parse_retry_after(retry_after_header, finished_at)
 
     with write_transaction(engine) as conn:
         return finish_delivery(

@@ -13,19 +13,7 @@ from services.sender_worker import OutboxSenderWorker
 async def main():
     settings = AppSettings()
 
-    # Проверяем конфигурацию до запуска.
-    if settings.event_post_url is None:
-        raise ValueError(
-            "Укажите MONITORING_EVENT_POST_URL в .env"
-        )
-
-    if (
-        settings.event_token is None
-        or not settings.event_token.get_secret_value().strip()
-    ):
-        raise ValueError(
-            "Укажите MONITORING_EVENT_TOKEN в .env"
-        )
+    settings.sender_destination()
 
     logging.basicConfig(
         level=settings.app_log_level.upper(),
