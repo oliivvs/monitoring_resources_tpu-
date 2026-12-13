@@ -4,6 +4,18 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# Сценарий добавляет тестовые события и пересоздаёт только локальный проект.
+export COMPOSE_FILE="compose.yaml:compose.heartbeat.yaml:compose.mock.yaml"
+export MONITORING_EVENT_POST_URL="https://oko.example.invalid/api/v1/status/events"
+export MONITORING_EVENT_TOKEN="unused-in-mock"
+docker compose exec -T sender python - <<'PY'
+import os
+
+if (os.getenv("MONITORING_EVENT_MODE") != "mock" or
+        os.getenv("MONITORING_EVENT_POST_URL") != "http://mock-api:8001/api/v1/status/events"):
+    raise SystemExit("Для теста требуется запущенный Sender с локальным Mock API")
+PY
+
 echo "1/4 Запускаем новый E2E-тест..."
 
 output="$(docker compose exec -T scheduler python -m scripts.docker_e2e)"

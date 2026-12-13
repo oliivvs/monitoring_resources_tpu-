@@ -1,0 +1,25 @@
+# Только для локального проекта. Не передаём рабочий токен ни одному сервису.
+services:
+  mock-api:
+    build: .
+    image: tpu-monitoring:a08
+    command: [python, -m, uvicorn, mock_api.main:app, --host, 0.0.0.0, --port, "8001"]
+    environment:
+      MONITORING_EVENT_TOKEN: ${MONITORING_MOCK_EVENT_TOKEN:?Set MONITORING_MOCK_EVENT_TOKEN}
+    ports:
+      - "127.0.0.1:18081:8001"
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  sender:
+    environment:
+      MONITORING_EVENT_MODE: mock
+      MONITORING_EVENT_POST_URL: http://mock-api:8001/api/v1/status/events
+      MONITORING_EVENT_TOKEN: ${MONITORING_MOCK_EVENT_TOKEN:?Set MONITORING_MOCK_EVENT_TOKEN}
+    depends_on:
+      mock-api:
+        condition: service_healthy

@@ -38,33 +38,18 @@ services:
       timeout: 5s
       retries: 5
 
-  mock-api:
-    build: .
-    image: tpu-monitoring:a08
-    command: [python, -m, uvicorn, mock_api.main:app, --host, 0.0.0.0, --port, "8001"]
-    environment:
-      MONITORING_EVENT_TOKEN: ${MONITORING_EVENT_TOKEN:?Set MONITORING_EVENT_TOKEN in .env}
-    ports:
-      - "127.0.0.1:18081:8001"
-    restart: unless-stopped
-    healthcheck:
-      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   sender:
     <<: *db-service
     command: [python, -m, scripts.run_sender]
     environment:
       MONITORING_DATABASE_URL: sqlite:////data/monitoring.db
-      MONITORING_EVENT_POST_URL: http://mock-api:8001/api/v1/status/events
-      MONITORING_EVENT_TOKEN: ${MONITORING_EVENT_TOKEN:?Set MONITORING_EVENT_TOKEN in .env}
+      MONITORING_EVENT_MODE: oko
+      MONITORING_EVENT_POST_URL: ${MONITORING_EVENT_POST_URL:?Set MONITORING_EVENT_POST_URL}
+      MONITORING_EVENT_TOKEN: ${MONITORING_EVENT_TOKEN:?Set MONITORING_EVENT_TOKEN}
+      MONITORING_EVENT_TIMEOUT_SECONDS: ${MONITORING_EVENT_TIMEOUT_SECONDS:-5}
     depends_on:
       migrate:
         condition: service_completed_successfully
-      mock-api:
-        condition: service_healthy
     restart: unless-stopped
 
   scheduler:

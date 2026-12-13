@@ -112,6 +112,7 @@ def test_rendered_tpu_environment(compose_cli, overlays, value, tmp_path, monkey
         if not key.upper().startswith(("COMPOSE_", "ORACLE_LAB_"))
     }
     env.update(
+        MONITORING_EVENT_POST_URL="https://oko.example.invalid/api/v1/status/events",
         MONITORING_EVENT_TOKEN="test-event",
         ORACLE_LAB_SNAPSHOT_TOKEN="test-snapshot",
         ORACLE_LAB_TLS_DIR=str(tmp_path),

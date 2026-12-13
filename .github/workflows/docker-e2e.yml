@@ -21,8 +21,10 @@ jobs:
 
     env:
       COMPOSE_PROJECT_NAME: tpu-n29-${{ github.run_id }}-${{ github.run_attempt }}
-      COMPOSE_FILE: compose.yaml:compose.heartbeat.yaml
-      MONITORING_EVENT_TOKEN: n29-ci-local-test-token
+      COMPOSE_FILE: compose.yaml:compose.heartbeat.yaml:compose.mock.yaml
+      MONITORING_EVENT_POST_URL: https://oko.example.invalid/api/v1/status/events
+      MONITORING_EVENT_TOKEN: unused-in-mock
+      MONITORING_MOCK_EVENT_TOKEN: n29-ci-local-test-token
 
     steps:
       - name: Checkout repository

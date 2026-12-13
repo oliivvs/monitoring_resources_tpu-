@@ -269,9 +269,9 @@ def run_e2e() -> int:
 
     env = os.environ.copy()
 
-    env["MONITORING_EVENT_TOKEN"] = (
-        secrets.token_urlsafe(32)
-    )
+    env["MONITORING_EVENT_POST_URL"] = "https://oko.example.invalid/api/v1/status/events"
+    env["MONITORING_EVENT_TOKEN"] = "unused-in-mock"
+    env["MONITORING_MOCK_EVENT_TOKEN"] = secrets.token_urlsafe(32)
 
     env["MONITORING_READ_TOKEN"] = ""
     env["MONITORING_TPU_SYNC_TOKEN"] = ""
@@ -311,6 +311,8 @@ def run_e2e() -> int:
             "compose.yaml",
             "-f",
             "compose.heartbeat.yaml",
+            "-f",
+            "compose.mock.yaml",
             "-f",
             str(overlay),
         ]
