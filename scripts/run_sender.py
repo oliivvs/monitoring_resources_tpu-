@@ -10,6 +10,16 @@ from app.database import get_engine
 from services.sender_worker import OutboxSenderWorker
 
 
+def configure_logging(level: str) -> None:
+    logging.basicConfig(
+        level=level.upper(),
+        format="%(asctime)s %(levelname)s %(message)s",
+    )
+    # У HTTPX в INFO есть URL, у транспорта httpcore в DEBUG — адреса и заголовки.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
+
+
 async def main():
     settings = AppSettings()
 
@@ -27,13 +37,7 @@ async def main():
             "Укажите MONITORING_EVENT_TOKEN в .env"
         )
 
-    logging.basicConfig(
-        level=settings.app_log_level.upper(),
-        format="%(asctime)s %(levelname)s %(message)s",
-    )
-
-    # Не выводим адреса HTTP-запросов в INFO-логах.
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    configure_logging(settings.app_log_level)
 
     worker = OutboxSenderWorker(
         engine=get_engine(),
