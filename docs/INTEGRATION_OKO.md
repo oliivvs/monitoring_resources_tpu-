@@ -88,7 +88,51 @@ docker compose @files exec api python -m scripts.import_resources --database /da
 Сверка локальная. Глобальную уникальность и отображение в каталоге проверяет
 владелец ОКО. Во время импорта сетевых обращений нет.
 
-## 4. Приёмка на совместном стенде
+## 4. Ручная переотправка FAILED
+
+Сначала устраните причину ошибки. При 401 исправьте токен и пересоздайте
+Sender с актуальным окружением. При 400 проверьте данные, при 409 выясните,
+почему одному ID соответствуют разные тела. Если само сохранённое событие
+некорректно, повтор тех же байтов ошибку не исправит. Не редактируйте JSON
+или ID в Outbox. События PENDING после 429, 5xx и сетевых сбоев Sender
+обрабатывает автоматически.
+
+Команда использует базу приложения (`MONITORING_DATABASE_URL`). Для отдельного
+запуска можно передать путь к существующей SQLite через `--database`.
+В контейнере используйте тот же набор файлов Compose, что в § 2 этой инструкции.
+
+**Одно событие.** Замените UUID на нужный. Команда сразу возвращает в PENDING
+только запись FAILED с указанным ID.
+
+```powershell
+docker compose @files exec sender python -m scripts.requeue_failed_events --event-id 37253074-ee80-437b-9aa1-5344fd057956
+```
+
+**Группа событий.** Обязательны точный ID ресурса и обе границы периода
+в UTC. Отбор идёт по времени создания в Outbox (`created_at`), включая начало
+и исключая конец. У HEARTBEAT время проверки `checked_at` может быть старше.
+Сначала проверьте количество без изменения базы.
+
+```powershell
+$period = '--resource-id','portal-http','--from-utc','2026-12-13T10:00:00Z','--to-utc','2026-12-13T11:00:00Z'
+docker compose @files exec sender python -m scripts.requeue_failed_events @period
+```
+
+После проверки подтвердите тот же фильтр. Выборка пересчитывается
+в момент выполнения. Подтверждение относится ко всем подходящим записям
+FAILED на этот момент. Подсчёт и изменение проходят в одной транзакции.
+
+```powershell
+docker compose @files exec sender python -m scripts.requeue_failed_events @period --confirm
+```
+
+Команда выводит количество выбранных и возвращённых событий. Отправкой HTTP
+занимается Sender. Подтверждение доставки — ответ 202 или 200 со статусом SENT
+в Outbox. Проверьте прежний event_id и следующую запись в delivery_attempts.
+Счётчик попыток и вся история сохраняются. Повторный запуск для PENDING и SENT
+не меняет эти записи.
+
+## 5. Приёмка на совместном стенде
 
 Проверить UNKNOWN → UP → DOWN → UP с учётом порогов подтверждения.
 Дополнительные ресурсы подключать после успешного испытания. Для № 11–12
@@ -114,5 +158,6 @@ docker compose @files exec api python -m scripts.import_resources --database /da
 ```shell
 python -m pytest -q tests/test_nikita_oko_mapping.py tests/test_nikita_heartbeat_deploy.py tests/test_nikita_heartbeat_worker.py
 python -m pytest -q tests/test_nikita_oko_contract.py tests/test_nikita_n31_oko_outage.py tests/test_sender.py
+python -m pytest -q tests/test_requeue_failed_events.py
 python -m pytest -q
 ```
