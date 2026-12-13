@@ -370,6 +370,52 @@ MONITORING_TPU_ENVIRONMENT=dev
 Контур доступен в `AppSettings.tpu_environment`. Адреса сервисов, токены
 и путь к базе задаются отдельно. Смена контура их не меняет.
 
+### Разбор сообщений ErpQueue
+
+`ErpQueueAdapter` получает контур из настроек приложения и принимает
+байты внешнего JSON в UTF-8. Локальный пример для `dev` можно запустить
+из корня проекта с настройкой выше.
+
+```python
+import base64
+import json
+
+from app.config import AppSettings
+from integrations.tpu.erp_queue_adapter import ErpQueueAdapter
+
+adapter = ErpQueueAdapter(environment=AppSettings().tpu_environment)
+raw = json.dumps({
+    "queueName": "resources",
+    "type": "server",
+    "kontur": "dev",
+    "action": 3,
+    "payloadType": "application/json",
+    "payload": base64.b64encode(b'{"id":42}').decode("ascii"),
+}).encode("utf-8")
+message = adapter.decode_message(raw)
+assert message.action == "UPDATE"
+assert message.payload["id"] == 42
+```
+
+Адаптер проверяет размер внешнего сообщения (до 512 КБ), JSON и шесть
+обязательных полей. Допустимы `INSERT` (1), `DELETE` (2) и `UPDATE` (3).
+При несовпадении `kontur` с окружением приложения проверка завершается
+с `TpuEnvironmentMismatch` до разбора Base64.
+
+Декодер принимает `json` и `application/json`. После строгого декодирования
+Base64 допускается до 256 КБ UTF-8 с объектом или массивом JSON.
+Ошибки оболочки имеют тип `ErpQueueMessageError`, ошибки содержимого
+наследуют `ErpQueueDecodeError`. Не записывайте входные данные в логи.
+
+Адаптер возвращает `DecodedErpQueueMessage` с исходными метаданными
+и названием операции. Вложенные объекты доступны только для чтения,
+массивы представлены кортежами. Подключение к очереди, запись в БД
+и изменение статусов в адаптер не входят. Если у сущности есть GUID,
+обработчик ищет ресурс по GUID, типу источника и проверенному контуру.
+Для проверки полей идентификатора передайте обычную копию объекта
+в `GuidSchema.model_validate(dict(guid_data))`. Пример поиска приведён
+в [разделе 17](NIKITA_DEVELOPMENT.md#17-внешние-идентификаторы-тпу-n35).
+
 ### Локальный демонстрационный запуск
 
 Выполнять в отдельной тестовой среде без рабочих
@@ -448,6 +494,12 @@ docker compose -p $project -f compose.yaml -f compose.heartbeat.yaml down
 конфигурацией промышленного развёртывания.
 
 ## 15. Тестирование
+
+Схема ErpQueue, декодер, адаптер и проверка окружения
+
+```bash
+python -m pytest -q tests/test_erp_queue_models.py tests/test_erp_queue_decoder.py tests/test_erp_queue_adapter.py tests/test_tpu_environment.py tests/test_tpu_config.py
+```
 
 Полная локальная регрессия:
 
