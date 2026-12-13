@@ -96,24 +96,14 @@ class OutboxSenderWorker:
                 "Повторный запуск worker запрещён"
             )
 
-        if self._settings.event_post_url is None:
-            raise ValueError(
-                "Не задан MONITORING_EVENT_POST_URL"
-            )
-
-        token = self._settings.event_token
-        if token is None or not token.get_secret_value().strip():
-            raise ValueError(
-                "Не задан MONITORING_EVENT_TOKEN"
-            )
-
+        self._settings.sender_destination()
         self._started = True
 
         logger.info("Обработчик Outbox запущен")
 
         try:
             if client is None:
-                with httpx.Client() as own_client:
+                with httpx.Client(verify=True, follow_redirects=False) as own_client:
                     await self._run_loop(own_client)
             else:
                 await self._run_loop(client)

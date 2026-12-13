@@ -366,7 +366,6 @@ python -m scripts.import_resources --config resources.yaml --database demo.sqlit
 
 - migrate
 - api
-- mock-api
 - sender
 - scheduler
 - oracle-worker (отдельный профиль oracle-lab)
@@ -375,6 +374,35 @@ python -m scripts.import_resources --config resources.yaml --database demo.sqlit
 подключить compose.heartbeat.yaml.
 
 Oracle Worker по умолчанию выключен.
+
+### Доставка событий в ОКО
+
+Для рабочего запуска задайте переменные в защищённом окружении или в
+исключённом из Git файле `.env`.
+
+- `MONITORING_EVENT_POST_URL` — конечный адрес
+  `https://<домен-ОКО>/api/v1/status/events` на порту 443, без параметров,
+  фрагмента и учётных данных. Sender проверяет сертификат TLS и не следует
+  перенаправлениям.
+- `MONITORING_EVENT_TOKEN` — согласованный с ОКО секрет для Bearer.
+  Для Pull и Oracle Sync используйте отдельные секреты.
+- `MONITORING_EVENT_TIMEOUT_SECONDS` — таймаут HTTP в секундах, больше 0
+  и до 60 включительно. По умолчанию 5.
+
+Запустите из корня проекта в PowerShell после согласования адреса и секрета.
+
+```powershell
+$files = '-f','compose.yaml','-f','compose.heartbeat.yaml'
+docker compose @files config --quiet
+docker compose @files up -d --build api scheduler heartbeat sender
+docker compose @files ps
+```
+
+Compose проверяет наличие URL и токена, Sender проверяет значения до
+обращения к очереди. API, scheduler, heartbeat и sender используют одну
+SQLite `/data/monitoring.db` в томе `monitoring-data`. Базовый Compose
+задаёт `MONITORING_EVENT_MODE=oko` независимо от `MONITORING_TPU_ENVIRONMENT`.
+Локальный получатель подключается только через `compose.mock.yaml`.
 
 ### Окружение ТПУ
 
@@ -468,24 +496,29 @@ python -m pytest -q tests/test_erp_queue_guid_integration.py
 Выполнять в отдельной тестовой среде без рабочих
 контейнеров и производственных секретов.
 
-Пример для PowerShell:
+Compose подставляет переменные каждого файла до объединения. Поэтому в
+отдельном терминале PowerShell задайте заглушки для обязательных URL и
+токена базового файла. В режиме `mock` Sender отправляет события только на
+`http://mock-api:8001/api/v1/status/events`. Оба контейнера получают
+общий тестовый секрет из `MONITORING_MOCK_EVENT_TOKEN`.
 
 ```powershell
 $project = "tpu-demo-" + [guid]::NewGuid().ToString("N").Substring(0,8)
+$files = '-p',$project,'-f','compose.yaml','-f','compose.heartbeat.yaml','-f','compose.mock.yaml'
 
-$env:MONITORING_EVENT_TOKEN = "local-demo-event-token"
-$env:MONITORING_READ_TOKEN = "local-demo-read-token"
-$env:MONITORING_TPU_SYNC_TOKEN = "local-demo-sync-token"
+$env:MONITORING_EVENT_POST_URL = 'https://oko.example.invalid/api/v1/status/events'
+$env:MONITORING_EVENT_TOKEN = 'unused-in-mock'
+$env:MONITORING_MOCK_EVENT_TOKEN = [guid]::NewGuid().ToString("N")
+$env:MONITORING_READ_TOKEN = [guid]::NewGuid().ToString("N")
+$env:MONITORING_TPU_SYNC_TOKEN = [guid]::NewGuid().ToString("N")
 
 $env:MONITORING_ALLOWED_HOSTS = ""
 $env:MONITORING_ALLOWED_PORTS = ""
 $env:MONITORING_ORACLE_ENABLED = "false"
 
-docker compose -p $project -f compose.yaml -f compose.heartbeat.yaml config --quiet
-
-docker compose -p $project -f compose.yaml -f compose.heartbeat.yaml up -d --build api mock-api sender scheduler heartbeat
-
-docker compose -p $project -f compose.yaml -f compose.heartbeat.yaml ps
+docker compose @files config --quiet
+docker compose @files up -d --build api mock-api sender scheduler heartbeat
+docker compose @files ps
 ```
 
 API мониторинга:
@@ -506,13 +539,13 @@ SQLite расположена внутри Docker-тома monitoring-data.
 Просмотр логов:
 
 ```powershell
-docker compose -p $project -f compose.yaml -f compose.heartbeat.yaml logs --tail=100
+docker compose @files logs --tail=100
 ```
 
 Остановка с сохранением данных:
 
 ```powershell
-docker compose -p $project -f compose.yaml -f compose.heartbeat.yaml down
+docker compose @files down
 ```
 
 Команда down --volumes удаляет SQLite вместе с томом.

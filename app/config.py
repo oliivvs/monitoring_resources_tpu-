@@ -11,6 +11,7 @@ class AppSettings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        hide_input_in_errors=True,
     )
 
     @classmethod
@@ -47,11 +48,42 @@ class AppSettings(BaseSettings):
         default="info", pattern=r"^(debug|info|warning|error|critical)$"
     )
 
-    # Исходящий Push к ОКО (уже существует в текущем MVP).
-    event_post_url: AnyHttpUrl | None = None
+    # Режим Sender не зависит от контура входящих сообщений ТПУ.
+    event_mode: Literal["oko", "mock"] = "oko"
+    event_post_url: AnyHttpUrl | None = Field(default=None, repr=False)
     event_token: SecretStr | None = None
     event_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
 
     # Новые, независимые секреты для входящих интеграций.
     read_token: SecretStr | None = None
     tpu_sync_token: SecretStr | None = None
+
+    def sender_destination(self) -> tuple[str, SecretStr]:
+        """Проверяется только при запуске Sender и перед резервированием события."""
+        url = self.event_post_url
+        if url is None:
+            raise ValueError("Не задан MONITORING_EVENT_POST_URL")
+        if self.event_mode == "mock":
+            if str(url) != "http://mock-api:8001/api/v1/status/events":
+                raise ValueError("MONITORING_EVENT_POST_URL не соответствует Mock API")
+        elif (
+            url.scheme != "https"
+            or url.port != 443
+            or url.path != "/api/v1/status/events"
+            or url.host.rstrip(".") == "mock-api"
+            or url.username is not None
+            or url.password is not None
+            or url.query is not None
+            or url.fragment is not None
+        ):
+            raise ValueError(
+                "MONITORING_EVENT_POST_URL должен указывать на конечный "
+                "HTTPS-адрес ОКО на порту 443 с путём /api/v1/status/events"
+            )
+
+        if self.event_token is None:
+            raise ValueError("Не задан MONITORING_EVENT_TOKEN")
+        token = self.event_token.get_secret_value()
+        if not token or not token.isascii() or not token.isprintable() or " " in token:
+            raise ValueError("Некорректный MONITORING_EVENT_TOKEN")
+        return str(url), self.event_token

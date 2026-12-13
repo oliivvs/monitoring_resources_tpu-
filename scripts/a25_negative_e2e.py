@@ -244,6 +244,7 @@ def run_docker_test() -> None:
         "MONITORING_TPU_SYNC_TOKEN": (
             secrets.token_urlsafe(32)
         ),
+        "MONITORING_EVENT_POST_URL": "https://oko.example.invalid/api/v1/status/events",
         "MONITORING_EVENT_TOKEN": (
             secrets.token_urlsafe(32)
         ),

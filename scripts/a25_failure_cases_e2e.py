@@ -187,6 +187,7 @@ def run_host():
             "A25_WORKER_SNAPSHOT_TOKEN": worker_token,
             "MONITORING_TPU_SYNC_TOKEN": secrets.token_urlsafe(32),
             "MONITORING_EVENT_TOKEN": secrets.token_urlsafe(32),
+            "MONITORING_EVENT_POST_URL": "https://oko.example.invalid/api/v1/status/events",
             "MONITORING_ORACLE_ENABLED": "true",
             "MONITORING_ORACLE_ALLOWED_HOSTS": "1.1.1.1",
             "MONITORING_ORACLE_ALLOWED_PORTS": "443",

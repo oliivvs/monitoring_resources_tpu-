@@ -110,7 +110,7 @@ def database(tmp_path):
 
     settings = AppSettings(
         _env_file=None,
-        event_post_url="https://oko.example/events",
+        event_post_url="https://oko.example/api/v1/status/events",
         event_token="n30-test-token",
     )
 

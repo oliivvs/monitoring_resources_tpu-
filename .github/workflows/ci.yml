@@ -126,6 +126,7 @@ jobs:
 
       - name: Validate combined Docker Compose
         env:
+          MONITORING_EVENT_POST_URL: https://oko.example.invalid/api/v1/status/events
           MONITORING_EVENT_TOKEN: ci-local-test-token
         run: |
           docker compose \

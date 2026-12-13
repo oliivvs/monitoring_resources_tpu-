@@ -112,7 +112,10 @@ if [[ "${1:-}" == "--docker" ]]; then
 
   PROJECT="tpu-test-$(python3 -c 'import secrets;print(secrets.token_hex(4))')"
 
-  export MONITORING_EVENT_TOKEN="$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')"
+  export COMPOSE_FILE="compose.yaml:compose.heartbeat.yaml:compose.mock.yaml"
+  export MONITORING_EVENT_POST_URL="https://oko.example.invalid/api/v1/status/events"
+  export MONITORING_EVENT_TOKEN="unused-in-mock"
+  export MONITORING_MOCK_EVENT_TOKEN="$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')"
   export MONITORING_READ_TOKEN="$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')"
   export MONITORING_TPU_SYNC_TOKEN="$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')"
 
