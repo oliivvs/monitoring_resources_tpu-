@@ -1,7 +1,7 @@
 
 """Раздельная Bearer-аутентификация внешних интеграций.
 
-EVENT_TOKEN отправителя ОКО намеренно не используется в этих обработчиках.
+EVENT_TOKEN отправителя ОКО не даёт права чтения статусов.
 """
 from __future__ import annotations
 
@@ -25,8 +25,12 @@ def _require_token(
     credentials: HTTPAuthorizationCredentials | None,
     configured_token: str | None,
 ) -> None:
-    # Fail-closed: если токен не задан, интеграция недоступна.
-    if not configured_token or not configured_token.strip():
+    # compare_digest принимает только ASCII при сравнении строк.
+    if (
+        not configured_token
+        or not configured_token.strip()
+        or not configured_token.isascii()
+    ):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Токен интеграции не настроен",
@@ -35,6 +39,7 @@ def _require_token(
     if (
         credentials is None
         or credentials.scheme.lower() != "bearer"
+        or not credentials.credentials.isascii()
         or not secrets.compare_digest(credentials.credentials, configured_token)
     ):
         raise HTTPException(
@@ -48,8 +53,11 @@ def require_read_token(
     credentials: HTTPAuthorizationCredentials | None = Depends(_read_bearer),
     settings: AppSettings = Depends(get_settings),
 ) -> None:
-    token = settings.read_token.get_secret_value() if settings.read_token else None
-    _require_token(credentials, token)
+    # При совпадении известных этому процессу секретов отключаем Pull.
+    token = settings.read_token
+    if token in (settings.event_token, settings.tpu_sync_token):
+        token = None
+    _require_token(credentials, token.get_secret_value() if token else None)
 
 
 def require_tpu_sync_token(
