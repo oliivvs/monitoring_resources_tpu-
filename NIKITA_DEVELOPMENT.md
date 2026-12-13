@@ -248,7 +248,7 @@ Scheduler в этом тесте не запускается,
 Compose-проекта:
 
 ```powershell
-docker compose -p $project -f compose.yaml -f compose.heartbeat.yaml exec -T -e N28_E2E_ENABLED=true api python -m scripts.n28_docker_e2e
+docker compose -p $project -f compose.yaml -f compose.heartbeat.yaml -f compose.mock.yaml exec -T -e N28_E2E_ENABLED=true api python -m scripts.n28_docker_e2e
 ```
 
 Ожидаемый итог:
