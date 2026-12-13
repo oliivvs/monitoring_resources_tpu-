@@ -87,6 +87,7 @@ jobs:
               "inbox_events",
               "resource_source_mappings",
               "resource_source_sequences",
+              "resource_external_ids",
           }
 
           conn = sqlite3.connect(path)
@@ -107,7 +108,7 @@ jobs:
                   "SELECT version_num FROM alembic_version"
               ).fetchone()[0]
 
-              assert revision == "005_source_sequence"
+              assert revision == "006_resource_external_ids"
 
               assert conn.execute(
                   "PRAGMA integrity_check"
@@ -117,7 +118,7 @@ jobs:
                   "PRAGMA foreign_key_check"
               ).fetchall()
 
-              print("PASS: SQLite migrations 001-005")
+              print("PASS: SQLite migrations 001-006")
 
           finally:
               conn.close()

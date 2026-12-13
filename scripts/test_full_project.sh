@@ -77,6 +77,7 @@ try:
         "inbox_events",
         "resource_source_mappings",
         "resource_source_sequences",
+        "resource_external_ids",
     }
 
     missing = required - tables
@@ -96,11 +97,11 @@ try:
         "SELECT version_num FROM alembic_version"
     ).fetchone()[0]
 
-    assert version == "005_source_sequence", version
+    assert version == "006_resource_external_ids", version
 
     print(
-        "PASS: 11 предметных таблиц, "
-        "внешние ключи, миграции 001-005"
+        f"PASS: {len(required)} предметных таблиц, "
+        "внешние ключи, миграции 001-006"
     )
 finally:
     conn.close()

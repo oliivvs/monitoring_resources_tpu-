@@ -12,6 +12,7 @@
 - Определение состояния ресурса.
 - Защита от устаревших результатов.
 - Entity API и преобразование конфигураций.
+- Проверка окружения ТПУ и привязка внешних GUID к ресурсам.
 - Автоматическое формирование HEARTBEAT.
 - Проверка исходящего контракта ОКО.
 - Интеграционные и нагрузочные тесты.
@@ -35,6 +36,10 @@
 | integrations/tpu/entity_client.py | Клиент Entity API |
 | integrations/tpu/entity_mapper.py | Преобразование записей ТПУ |
 | integrations/tpu/entity_sync.py | Синхронизация ресурсов |
+| integrations/tpu/environment.py | Сравнение окружений сообщения и приложения |
+| integrations/tpu/guid_models.py | Проверка полей GuidSchema |
+| services/external_ids.py | Поиск, добавление, выбор основного GUID и удаление |
+| migrations/versions/006_resource_external_ids.py | Таблица внешних идентификаторов и ограничения |
 | integrations/oko/event_contract.py | Валидация исходящих событий |
 
 ## 3. Порядок выполнения проверки
@@ -498,3 +503,102 @@ git push -u origin HEAD
 
 Окончательное закрытие проекта выполняется после
 совместной приёмки по согласованным требованиям.
+
+## 17. Внешние идентификаторы ТПУ (N35)
+
+### Что можно делать параллельно
+
+Никита разрабатывает валидатор, модель GUID, миграцию и сервис SQLite.
+Артемий независимо добавляет настройку приложения, Compose и обработку ErpQueue.
+Для адаптера достаточно следующего интерфейса из § 2.3 ТЗ.
+
+```python
+from integrations.tpu.environment import TpuEnvironmentMismatch, validate_environment
+
+validate_environment(message_environment="dev", application_environment="dev")
+```
+
+При совпадении функция возвращает `None`. Если окружения различаются,
+она выбрасывает `TpuEnvironmentMismatch`. Допустимы только `dev` и `prod`.
+В своей ветке Артемий может подменить вызов в тестах до объединения.
+В рабочем коде пропускать проверку при отсутствии валидатора нельзя.
+
+### Таблица resource_external_ids
+
+Для базы с миграцией 005 выполнить `python -m alembic upgrade head`,
+предварительно проверив путь в `MONITORING_DATABASE_URL`.
+Миграция 006 создаёт новую таблицу и индекс. Откат до 005 удалит
+все привязки GUID, сами ресурсы останутся.
+
+| Поля | Назначение |
+|---|---|
+| id, resource_id | Числовой ключ привязки и ссылка на resources.id |
+| guid | Непустая строка до 255 символов, формат UUID не требуется |
+| source_type_id | Положительное целое, во входном JSON поле tip_istochnika_id |
+| kontur | dev или prod |
+| is_primary | 1 для основного GUID, по умолчанию 0 |
+| created_at, updated_at | Время создания и последнего изменения в UTC |
+
+Тройка `(source_type_id, guid, kontur)` указывает максимум на один ресурс.
+У ресурса может быть несколько GUID. Индекс `uq_external_id_primary`
+разрешает только один основной для каждого типа источника и окружения.
+При удалении основного сервис не выбирает произвольную замену.
+
+### Пример вызова
+
+В примере `engine` создан через `db.session.make_engine`, миграции применены,
+ресурс `server-1` уже есть в базе. В тесте задаём окружение явно.
+При подключении приложения вместо литерала передаём `settings.tpu_environment`
+из настроек Артемия. Брать окружение приложения из сообщения нельзя.
+
+```python
+from db.session import write_transaction
+from integrations.tpu.guid_models import GuidSchema
+from services.external_ids import add_external_id, get_resource_by_external_id
+
+db = engine.execution_options(tpu_environment="dev")
+external_id = GuidSchema(
+    guid="server-123", tip_istochnika_id=1, is_primary=1, kontur="dev"
+)
+with write_transaction(db) as conn:
+    add_external_id(conn, "server-1", external_id)
+    assert get_resource_by_external_id(conn, "server-123", 1, "dev") == "server-1"
+```
+
+Параметр подключения действует только для этого экземпляра `db`.
+Без него сервис отклоняет операции. Для отдельного поиска достаточно
+`read_transaction(db)`. Если привязки нет, поиск вернёт `None`.
+Функции `set_primary_external_id` и `delete_external_id` принимают
+соединение и числовой `id` привязки. Все изменения требуют `write_transaction`.
+Сервис не делает самостоятельный commit. При ошибке смены основного GUID
+точка сохранения восстанавливает прежнее значение.
+
+### Подключение входящих сообщений после объединения
+
+1. Адаптер Артемия проверяет размер сообщения, внешний JSON и ErpQueueSchema.
+2. До декодирования payload вызывает `validate_environment`.
+3. Декодер проверяет Base64, лимит 256 КБ, UTF-8 и JSON.
+4. Адаптер возвращает DecodedErpQueueMessage без записи в базу.
+5. Если контракт конкретной сущности предусматривает GUID, внутренний
+   обработчик проверяет GuidSchema и обращается к сервису идентификаторов.
+
+Транспорт ErpQueue и поля GUID внутри payload требуют отдельного согласования.
+Существующий вход Oracle Sync ожидает OracleSyncEvent. Контракты отправки
+событий ОКО и чтения статусов описаны в [doc.md](doc.md).
+
+### Проверки
+
+Тесты Никиты используют временную SQLite и работают без ветки Артемия.
+
+```shell
+python -m pytest -q tests/test_tpu_environment.py tests/test_tpu_guid_models.py tests/test_resource_external_ids.py
+python -m pytest -q tests/test_nikita_oko_contract.py tests/test_run_inbox_worker.py tests/test_resources_api.py
+```
+
+После объединения проверить адаптер с настоящим валидатором в обоих
+направлениях DEV/PROD и выполнить полный набор тестов.
+
+```shell
+python -m pytest -q tests/test_tpu_config.py tests/test_erp_queue_models.py tests/test_erp_queue_decoder.py tests/test_erp_queue_adapter.py
+python -m pytest -q
+```
