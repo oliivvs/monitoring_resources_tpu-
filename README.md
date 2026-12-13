@@ -253,6 +253,29 @@ MONITORING_TPU_SYNC_TOKEN.
 Bearer-авторизации и могут раскрывать конфигурацию ресурсов.
 Их нельзя публиковать во внешнюю сеть без дополнительной защиты.
 
+### Проверка ErpQueue и API статусов в DEV и PROD
+
+Внешняя оболочка ErpQueue и событие Oracle Sync имеют разные схемы.
+В тесте `POST /api/v1/integrations/tpu/resource-events` получает
+небольшое сообщение ErpQueue с верным токеном Oracle Sync и возвращает
+HTTP 422. Запросы свыше 64 КиБ отклоняются раньше с HTTP 413.
+Тесты сравнивают ответы `GET /api/v1/statuses` до и после отказа
+и проверяют, что в Inbox, истории переходов и Outbox нет новых записей.
+Используются тестовые токены и временная SQLite.
+
+Команда для запуска из корня проекта
+
+```bash
+python -m pytest -q -rs tests/test_tpu_config.py tests/test_erp_queue_models.py tests/test_tpu_environment.py tests/test_artemiy_integrations.py
+```
+
+Для проверки итоговых настроек нужен `docker compose config`.
+Контейнеры не запускаются. Тесты проверяют `api` и `oracle-worker`
+в базовом Compose, с HEARTBEAT, с Oracle Lab и с обоими дополнениями.
+При отсутствии переменной ожидается `dev`, явно заданные `dev` и `prod`
+сохраняются. Пустое значение и `stage` должны вызвать ошибку настроек.
+Если Docker Compose недоступен, pytest укажет пропущенные проверки.
+
 ## 9. Установка в Windows
 
 Из корня репозитория:
