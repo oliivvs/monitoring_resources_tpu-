@@ -1,5 +1,6 @@
 """Контур ТПУ при запуске API и обработчика Oracle."""
 
+import json
 import os
 import subprocess
 import sys
@@ -86,3 +87,52 @@ def test_compose_propagates_environment_to_both_tpu_services():
         assert env["MONITORING_DATABASE_URL"] == "sqlite:////data/monitoring.db"
     assert "MONITORING_TPU_SYNC_TOKEN" in services["api"]["environment"]
     assert "MONITORING_ORACLE_ENABLED" in services["oracle-worker"]["environment"]
+
+
+@pytest.fixture(scope="module")
+def compose_cli():
+    try:
+        subprocess.run(["docker", "compose", "version"], check=True, timeout=15)
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        pytest.skip("Для проверки итоговой конфигурации нужен Docker Compose")
+
+
+@pytest.mark.parametrize(
+    "overlays",
+    [(), ("heartbeat",), ("oracle-lab",), ("heartbeat", "oracle-lab")],
+    ids=["base", "heartbeat", "oracle-lab", "both"],
+)
+@pytest.mark.parametrize("value", [None, "dev", "prod", "", "stage"])
+def test_rendered_tpu_environment(compose_cli, overlays, value, tmp_path, monkeypatch):
+    # Не подставляем токены или настройки из локального .env проекта.
+    empty_env = tmp_path / "empty.env"
+    empty_env.touch()
+    env = {
+        key: item for key, item in os.environ.items()
+        if not key.upper().startswith(("COMPOSE_", "ORACLE_LAB_"))
+    }
+    env.update(
+        MONITORING_EVENT_TOKEN="test-event",
+        ORACLE_LAB_SNAPSHOT_TOKEN="test-snapshot",
+        ORACLE_LAB_TLS_DIR=str(tmp_path),
+    )
+    if value is not None:
+        env[ENVIRONMENT] = value
+
+    cmd = ["docker", "compose", "--env-file", str(empty_env), "--profile", "oracle-lab"]
+    cmd.extend(["-f", str(ROOT / "compose.yaml")])
+    for name in overlays:
+        cmd.extend(["-f", str(ROOT / f"compose.{name}.yaml")])
+    cmd.extend(["config", "--format", "json"])
+    services = json.loads(subprocess.check_output(cmd, env=env, timeout=30))["services"]
+
+    expected = "dev" if value is None else value
+    for service in ("api", "oracle-worker"):
+        rendered = services[service]["environment"][ENVIRONMENT]
+        assert rendered == expected
+        monkeypatch.setenv(ENVIRONMENT, rendered)
+        if expected in ("dev", "prod"):
+            assert AppSettings().tpu_environment == expected
+        else:
+            with pytest.raises(ValidationError, match="tpu_environment"):
+                AppSettings()
