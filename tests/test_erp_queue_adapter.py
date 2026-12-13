@@ -14,6 +14,7 @@ from integrations.tpu.erp_queue_adapter import (
     ErpQueueMessageError,
 )
 from integrations.tpu.erp_queue_decoder import (
+    MAX_JSON_DEPTH,
     MAX_PAYLOAD_BYTES,
     InvalidBase64,
     InvalidPayloadJson,
@@ -134,6 +135,17 @@ def test_maximum_payload_fits_inside_message():
     assert queue.decode_message(message(raw)).payload == ()
     with pytest.raises(PayloadTooLarge):
         queue.decode_message(message(raw + b" "))
+
+
+def test_maximum_json_depth_can_be_frozen():
+    raw = b"[" * MAX_JSON_DEPTH + b"42" + b"]" * MAX_JSON_DEPTH
+    queue = ErpQueueAdapter("dev")
+    value = queue.decode_message(message(raw)).payload
+    for _ in range(MAX_JSON_DEPTH):
+        value = value[0]
+    assert value == 42
+    with pytest.raises(InvalidPayloadJson):
+        queue.decode_message(message(b"[" + raw + b"]"))
 
 
 @pytest.mark.parametrize(

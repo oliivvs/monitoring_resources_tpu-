@@ -8,6 +8,7 @@ from typing import NoReturn
 
 
 MAX_PAYLOAD_BYTES = 256 * 1024
+MAX_JSON_DEPTH = 128
 _MAX_BASE64_LENGTH = 4 * ((MAX_PAYLOAD_BYTES + 2) // 3)
 
 
@@ -63,14 +64,27 @@ def _finite_float(number: str) -> float:
     return result
 
 
+def _check_depth(value: object, depth: int = 0) -> None:
+    # Предел рекурсии встроенного парсера различается между версиями Python.
+    if not isinstance(value, (dict, list)):
+        return
+    if depth >= MAX_JSON_DEPTH:
+        raise ValueError("Превышена допустимая вложенность JSON")
+    children = value.values() if isinstance(value, dict) else value
+    for child in children:
+        _check_depth(child, depth + 1)
+
+
 def parse_json(text: str) -> object:
     """Единые правила для оболочки и payload, включая запрет двух полей kontur."""
-    return json.loads(
+    data = json.loads(
         text,
         object_pairs_hook=_unique_fields,
         parse_constant=_reject_constant,
         parse_float=_finite_float,
     )
+    _check_depth(data)
+    return data
 
 
 def decode_payload(payload: str, payload_type: str) -> dict | list:

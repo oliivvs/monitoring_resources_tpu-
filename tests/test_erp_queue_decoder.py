@@ -5,6 +5,7 @@ import logging
 import pytest
 
 from integrations.tpu.erp_queue_decoder import (
+    MAX_JSON_DEPTH,
     MAX_PAYLOAD_BYTES,
     EmptyPayload,
     ErpQueueDecodeError,
@@ -87,6 +88,13 @@ def test_invalid_or_ambiguous_json(raw):
 def test_excessive_nesting_is_a_decode_error():
     with pytest.raises(InvalidPayloadJson):
         decode_payload(encode(b"[" * 5000 + b"]" * 5000), "json")
+
+
+def test_json_depth_counts_objects_and_arrays_but_not_strings():
+    raw = b"[" * (MAX_JSON_DEPTH - 1) + b'{"a":"[{"}' + b"]" * (MAX_JSON_DEPTH - 1)
+    assert decode_payload(encode(raw), "json") == json.loads(raw)
+    with pytest.raises(InvalidPayloadJson):
+        decode_payload(encode(b"[" + raw + b"]"), "json")
 
 
 @pytest.mark.parametrize("raw", [b"null", b"42", b"false", b'"text"'])
