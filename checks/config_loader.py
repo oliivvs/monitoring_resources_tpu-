@@ -55,7 +55,8 @@ class ResourceFile(BaseModel):
         return resources
 
 
-def load_resources(path: str | Path, *, max_bytes: int = 1024 * 1024) -> ResourceFile:
+def load_config_data(path: str | Path, *, max_bytes: int = 1024 * 1024) -> Any:
+    """Общие ограничения JSON и YAML для ресурсов и реестра ОКО."""
     p = Path(path)
     if p.suffix.casefold() not in {".yaml", ".yml", ".json"}:
         raise ValueError("Только .json, .yaml или .yml")
@@ -71,4 +72,8 @@ def load_resources(path: str | Path, *, max_bytes: int = 1024 * 1024) -> Resourc
                          parse_constant=lambda _: (_ for _ in ()).throw(ValueError("NaN/Infinity запрещены")))
     else:
         obj = yaml.load(data, Loader=_StrictSafeLoader)
-    return ResourceFile.model_validate(obj)
+    return obj
+
+
+def load_resources(path: str | Path, *, max_bytes: int = 1024 * 1024) -> ResourceFile:
+    return ResourceFile.model_validate(load_config_data(path, max_bytes=max_bytes))

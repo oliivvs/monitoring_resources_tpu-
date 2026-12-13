@@ -1,0 +1,21 @@
+# Учебная пара к config/oko_resource_mapping.yaml. Оба ресурса отключены.
+# Перед запуском подставьте согласованные цели и включите один тестовый ресурс.
+resources:
+  - id: portal-http
+    name: Портал ТПУ — HTTPS
+    check_type: HTTP
+    target: https://portal.example.invalid/health
+    interval_seconds: 60
+    timeout_seconds: 5
+    heartbeat_interval_seconds: 75
+    active: false
+  - id: portal-tcp
+    name: Портал ТПУ — TCP
+    check_type: TCP
+    target: portal.example.invalid
+    port: 443
+    expected_http_codes: []
+    interval_seconds: 60
+    timeout_seconds: 5
+    heartbeat_interval_seconds: 75
+    active: false

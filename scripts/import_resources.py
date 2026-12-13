@@ -9,6 +9,7 @@ import yaml
 from sqlalchemy.exc import SQLAlchemyError
 
 from db.session import make_engine
+from integrations.oko.resource_mapping import OkoMappingError
 from services.config_import import import_resources_file
 
 
@@ -30,6 +31,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Файл подготовленной SQLite",
     )
 
+    parser.add_argument(
+        "--oko-mapping",
+        type=Path,
+        help="Реестр для сверки ID, типов и интервалов перед первым испытанием с ОКО",
+    )
     args = parser.parse_args(argv)
 
     # Не создаём рабочую БД автоматически.
@@ -42,7 +48,9 @@ def main(argv: list[str] | None = None) -> int:
     engine = make_engine(args.database)
 
     try:
-        report = import_resources_file(engine, args.config)
+        report = import_resources_file(engine, args.config, oko_mapping=args.oko_mapping)
+    except OkoMappingError as exc:
+        parser.exit(1, f"Сверка ОКО не пройдена. {exc}. SQLite не изменена.\n")
     except (
         OSError,
         ValueError,

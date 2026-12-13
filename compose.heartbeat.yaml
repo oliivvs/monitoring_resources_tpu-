@@ -1,9 +1,13 @@
 
-# N25: дополнительный HEARTBEAT-worker.
-# Запускать вместе с основным Compose-файлом:
-# docker compose -f compose.yaml -f compose.heartbeat.yaml up -d
+# Для интеграции с ОКО подключать вместе с compose.yaml.
+# Адрес получателя и токен задаются в основном файле, см. docs/INTEGRATION_OKO.md.
 
 services:
+  sender:
+    depends_on:
+      heartbeat:
+        condition: service_started
+
   heartbeat:
     build: .
     image: tpu-monitoring:a08

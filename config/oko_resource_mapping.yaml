@@ -1,0 +1,15 @@
+# Пример из § 5.1. Аналитик и владелец ОКО согласуют реальные названия и ID.
+# Не хранить здесь адреса, пароли и токены.
+resources:
+  - resource_id: portal-http
+    resource_name: Портал ТПУ — HTTPS
+    check_type: HTTP
+    oko_product: Пример портала
+    oko_service: HTTPS
+    monitoring_ref: portal-http
+  - resource_id: portal-tcp
+    resource_name: Портал ТПУ — TCP
+    check_type: TCP
+    oko_product: Пример портала
+    oko_service: TCP
+    monitoring_ref: portal-tcp
