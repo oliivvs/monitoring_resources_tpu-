@@ -1,6 +1,7 @@
+from typing import Literal
 
 from pydantic import AnyHttpUrl, Field, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 
 class AppSettings(BaseSettings):
@@ -9,10 +10,35 @@ class AppSettings(BaseSettings):
         env_prefix="MONITORING_",
         env_file=".env",
         env_file_encoding="utf-8",
-        env_ignore_empty=True,
         extra="ignore",
     )
 
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ):
+        # Как и раньше, пропускаем пустые настройки в каждом источнике.
+        # Пустой контур — ошибка, даже если в .env задан допустимый контур.
+        def filter_empty(source: PydanticBaseSettingsSource):
+            return {
+                key: value
+                for key, value in source().items()
+                if key == "tpu_environment" or value != ""
+            }
+
+        return (
+            init_settings,
+            lambda: filter_empty(env_settings),
+            lambda: filter_empty(dotenv_settings),
+            file_secret_settings,
+        )
+
+    tpu_environment: Literal["dev", "prod"] = "dev"
     database_url: str = "sqlite:///monitoring.db"
     app_name: str = "Мониторинг ресурсов ТПУ"
     app_host: str = "127.0.0.1"

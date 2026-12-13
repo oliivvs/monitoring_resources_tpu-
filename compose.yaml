@@ -1,5 +1,9 @@
 
 # Совместный запуск мониторинга ТПУ
+x-tpu-environment: &tpu-environment
+  # Без двоеточия: явно пустое значение должно вызвать ошибку запуска.
+  MONITORING_TPU_ENVIRONMENT: ${MONITORING_TPU_ENVIRONMENT-dev}
+
 x-db-service: &db-service
   build: .
   image: tpu-monitoring:a08
@@ -18,6 +22,7 @@ services:
     <<: *db-service
     command: [python, -m, uvicorn, app.main:app, --host, 0.0.0.0, --port, "8000"]
     environment:
+      <<: *tpu-environment
       MONITORING_DATABASE_URL: sqlite:////data/monitoring.db
       MONITORING_READ_TOKEN: ${MONITORING_READ_TOKEN:-}
       MONITORING_TPU_SYNC_TOKEN: ${MONITORING_TPU_SYNC_TOKEN:-}
@@ -79,6 +84,7 @@ services:
       - oracle-lab
     command: [python, -m, scripts.run_inbox_worker]
     environment:
+      <<: *tpu-environment
       MONITORING_DATABASE_URL: sqlite:////data/monitoring.db
       MONITORING_ORACLE_ENABLED: ${MONITORING_ORACLE_ENABLED:-false}
       MONITORING_ORACLE_ALLOWED_HOSTS: ${MONITORING_ORACLE_ALLOWED_HOSTS:-}
