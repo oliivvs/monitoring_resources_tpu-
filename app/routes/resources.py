@@ -7,8 +7,8 @@ from sqlalchemy.engine import Connection
 
 from app.database import get_read_connection
 from shared.schemas import (
-    CheckResultRead,
-    ResourceRead,
+    CheckResultApiRead,
+    ResourceApiRead,
     ResourceStatusRead,
 )
 
@@ -49,7 +49,7 @@ RESOURCE_SELECT = """
 """
 
 
-def build_resource(conn: Connection, row) -> ResourceRead:
+def build_resource(conn: Connection, row) -> ResourceApiRead:
     """Преобразует запись SQLite в модель ресурса."""
 
     data = dict(row)
@@ -73,19 +73,19 @@ def build_resource(conn: Connection, row) -> ResourceRead:
         dict(item) for item in ranges
     ]
 
-    return ResourceRead.model_validate(data)
+    return ResourceApiRead.model_validate(data)
 
 
 @router.get(
     "",
-    response_model=list[ResourceRead],
+    response_model=list[ResourceApiRead],
     summary="Получить список ресурсов",
 )
 def list_resources(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     conn: Connection = Depends(get_read_connection),
-) -> list[ResourceRead]:
+) -> list[ResourceApiRead]:
     """Возвращает список ресурсов с текущими статусами."""
 
     rows = conn.execute(
@@ -107,13 +107,13 @@ def list_resources(
 
 @router.get(
     "/{resource_id}",
-    response_model=ResourceRead,
+    response_model=ResourceApiRead,
     summary="Получить ресурс по идентификатору",
 )
 def get_resource(
     resource_id: str,
     conn: Connection = Depends(get_read_connection),
-) -> ResourceRead:
+) -> ResourceApiRead:
     """Возвращает данные одного ресурса."""
 
     row = conn.execute(
@@ -176,7 +176,7 @@ def get_resource_status(
 
 @router.get(
     "/{resource_id}/checks",
-    response_model=list[CheckResultRead],
+    response_model=list[CheckResultApiRead],
     summary="Получить историю проверок ресурса",
 )
 def get_resource_checks(
@@ -184,7 +184,7 @@ def get_resource_checks(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     conn: Connection = Depends(get_read_connection),
-) -> list[CheckResultRead]:
+) -> list[CheckResultApiRead]:
     """Возвращает историю проверок от новых к старым."""
 
     # Сначала проверяем существование ресурса.
@@ -234,7 +234,7 @@ def get_resource_checks(
         data["success"] = bool(data["success"])
 
         result.append(
-            CheckResultRead.model_validate(data)
+            CheckResultApiRead.model_validate(data)
         )
 
     return result

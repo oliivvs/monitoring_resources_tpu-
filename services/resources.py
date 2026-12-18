@@ -1,4 +1,5 @@
 """Управление ресурсами: одна активная версия конфигурации."""
+import json
 from datetime import datetime, timezone
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
@@ -28,8 +29,7 @@ def upsert_configuration(conn: Connection, config: ResourceConfig, *, now: datet
         version = 1
     else:
         existing = conn.execute(text("""
-            SELECT id,version_number,target,check_type,port,interval_seconds,
-                   timeout_seconds,up_after,down_after,heartbeat_interval_seconds,effective_at
+            SELECT *
             FROM resource_config_versions WHERE resource_id=:rid AND retired_at IS NULL
         """), {"rid":config.id}).mappings().one()
         ranges = list(conn.execute(text("""
@@ -38,7 +38,11 @@ def upsert_configuration(conn: Connection, config: ResourceConfig, *, now: datet
         """), {"cid":existing["id"]}))
         expected_ranges = sorted((r.start, r.end) for r in config.expected_http_codes)
         if (existing["target"] != config.target or existing["check_type"] != config.check_type.value
-            or existing["port"] != config.port or ranges != expected_ranges):
+            or existing["port"] != config.port or ranges != expected_ranges
+            or existing.get("required_text") != config.required_text
+            or (tuple(json.loads(existing["forbidden_text_json"]))
+                if existing.get("forbidden_text_json") is not None else ())
+            != tuple(config.forbidden_text or ())):
             raise ValueError("Изменение цели или критерия проверки требует нового resource_id; "
                              "оно меняет идентичность мониторируемой службы")
         conn.execute(text("UPDATE resources SET name=:name, active=:active, updated_at=:at WHERE id=:id"),
@@ -72,6 +76,21 @@ def upsert_configuration(conn: Connection, config: ResourceConfig, *, now: datet
               "up_after":config.up_after,"down_after":config.down_after,
               "heartbeat":config.heartbeat_interval_seconds,"at":now_s}).scalar_one()
 
+    if config.required_text is not None or config.forbidden_text:
+        # A1 добавляет колонки. Без миграции импорт правил отклоняется целиком.
+        columns = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(resource_config_versions)")}
+        if not {"required_text", "forbidden_text_json"} <= columns:
+            raise ValueError("Для импорта текстовых правил нужна миграция А1")
+        conn.execute(text("""
+            UPDATE resource_config_versions
+            SET required_text=:required, forbidden_text_json=:forbidden
+            WHERE id=:version
+        """), {
+            "required": config.required_text,
+            "forbidden": json.dumps(config.forbidden_text, ensure_ascii=False) if config.forbidden_text else None,
+            "version": v_id,
+        })
+
     for r in config.expected_http_codes:
         conn.execute(text("INSERT INTO http_expected_ranges (config_version_id,code_start,code_end) VALUES (:id,:a,:b)"),
                      {"id":v_id,"a":r.start,"b":r.end})
@@ -94,8 +113,7 @@ def get_active_check_snapshot(conn: Connection, *, resource_id: str) -> CheckSna
     config_version_id этого снимка обязательно переносится в CheckResultIn.
     """
     row = conn.execute(text("""
-        SELECT r.active, c.id AS config_version_id, c.target, c.check_type,
-               c.port, c.interval_seconds, c.timeout_seconds
+        SELECT r.active, c.id AS config_version_id, c.*
         FROM resources r
         JOIN resource_states s ON s.resource_id=r.id
         JOIN resource_config_versions c ON c.id=s.config_version_id
@@ -116,4 +134,6 @@ def get_active_check_snapshot(conn: Connection, *, resource_id: str) -> CheckSna
         port=row["port"], interval_seconds=row["interval_seconds"],
         timeout_seconds=row["timeout_seconds"],
         expected_http_codes=[ExpectedHttpRange(start=a,end=b) for a,b in ranges],
+        required_text=row.get("required_text"),
+        forbidden_text=json.loads(row["forbidden_text_json"]) if row.get("forbidden_text_json") is not None else (),
     )

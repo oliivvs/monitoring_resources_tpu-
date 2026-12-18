@@ -49,7 +49,7 @@ class ExpectedHttpRange(StrictModel):
         return self
 
 
-class ResourceConfig(StrictModel):
+class ResourceConfigBase(StrictModel):
     id: str = Field(min_length=1, max_length=128)
     name: str = Field(min_length=1, max_length=255)
     target: str = Field(min_length=1)
@@ -93,13 +93,39 @@ class ResourceConfig(StrictModel):
         return self
 
 
-class ResourceRead(ResourceConfig):
+TextRule = Annotated[str, Field(min_length=1, max_length=128)]
+
+
+class ResourceConfig(ResourceConfigBase):
+    required_text: TextRule | None = None
+    forbidden_text: list[TextRule] | None = Field(default=None, min_length=1, max_length=8)
+
+    @model_validator(mode="after")
+    def validate_text_rules(self):
+        rules = [self.required_text] if self.required_text is not None else []
+        rules.extend(self.forbidden_text or [])
+        if rules and self.check_type != CheckType.HTTP:
+            raise ValueError("Текстовые правила доступны только для HTTP")
+        if any(not rule.strip() for rule in rules):
+            raise ValueError("Текстовое правило не может быть пустым")
+        return self
+
+
+class ResourceReadFields(StrictModel):
     config_version: int = Field(ge=1)
     current_status: ResourceStatus
     ok_count: int = Field(ge=0)
     fail_count: int = Field(ge=0)
     last_checked_at: AwareDatetime | None
     status_changed_at: AwareDatetime | None
+
+
+class ResourceRead(ResourceConfig, ResourceReadFields):
+    pass
+
+
+class ResourceApiRead(ResourceConfigBase, ResourceReadFields):
+    pass
 
 
 class CheckSnapshot(StrictModel):
@@ -113,9 +139,23 @@ class CheckSnapshot(StrictModel):
     interval_seconds: int = Field(ge=1)
     timeout_seconds: float = Field(gt=0)
     expected_http_codes: tuple[ExpectedHttpRange, ...]
+    required_text: TextRule | None = None
+    forbidden_text: tuple[TextRule, ...] = ()
 
 
-class CheckResultIn(StrictModel):
+class CheckErrorKind(StrEnum):
+    DNS = "dns"
+    CONNECT = "connect"
+    TLS = "tls"
+    TIMEOUT = "timeout"
+    HTTP_STATUS = "http_status"
+    CONTENT = "content"
+    BODY_FORMAT = "body_format"
+    NETWORK = "network"
+    OTHER = "other"
+
+
+class CheckResultBase(StrictModel):
     resource_id: str = Field(min_length=1)
     # Обязателен ID версии из CheckSnapshot, полученный ДО выполнения HTTP/TCP.
     # Нельзя подставлять актуальный ID при сохранении результата.
@@ -127,9 +167,29 @@ class CheckResultIn(StrictModel):
     error_message: str | None = None
 
 
-class CheckResultRead(CheckResultIn):
+class CheckResultIn(CheckResultBase):
+    headers_ms: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    connect_ms: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    error_kind: CheckErrorKind | None = None
+
+    @model_validator(mode="after")
+    def validate_error_kind(self):
+        if self.success and self.error_kind is not None:
+            raise ValueError("Успешная проверка не содержит причину ошибки")
+        return self
+
+
+class CheckResultReadFields(StrictModel):
     id: int = Field(ge=1)
     resulting_status: ResourceStatus
+
+
+class CheckResultRead(CheckResultIn, CheckResultReadFields):
+    pass
+
+
+class CheckResultApiRead(CheckResultBase, CheckResultReadFields):
+    pass
 
 
 class StatusEventContext(StrictModel):
