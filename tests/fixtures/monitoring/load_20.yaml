@@ -1,0 +1,182 @@
+# П6: 20 проверок на отдельном DEV-томе, два прогона по 30 минут.
+resources:
+- id: load-http-01
+  name: Нагрузка HTTP 01
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: load-http-02
+  name: Нагрузка HTTP 02
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: load-http-03
+  name: Нагрузка HTTP 03
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: load-http-04
+  name: Нагрузка HTTP 04
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: load-http-05
+  name: Нагрузка HTTP 05
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: load-http-06
+  name: Нагрузка HTTP 06
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: load-http-07
+  name: Нагрузка HTTP 07
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: load-http-08
+  name: Нагрузка HTTP 08
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: load-http-09
+  name: Нагрузка HTTP 09
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: load-http-10
+  name: Нагрузка HTTP 10
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: load-http-11
+  name: Нагрузка HTTP 11
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: load-http-12
+  name: Нагрузка HTTP 12
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: load-http-13
+  name: Нагрузка HTTP 13
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: load-http-14
+  name: Нагрузка HTTP 14
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: load-http-15
+  name: Нагрузка HTTP 15
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: load-http-16
+  name: Нагрузка HTTP 16
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: load-http-17
+  name: Нагрузка HTTP 17
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: load-http-18
+  name: Нагрузка HTTP 18
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: load-http-19
+  name: Нагрузка HTTP 19
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: load-http-20
+  name: Нагрузка HTTP 20
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2

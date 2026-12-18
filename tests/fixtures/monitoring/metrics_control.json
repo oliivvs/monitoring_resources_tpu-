@@ -1,0 +1,80 @@
+{
+  "resource_id": "portal-http",
+  "check_type": "HTTP",
+  "window": "1h",
+  "successful_durations_ms": [
+    100,
+    200,
+    300,
+    400,
+    500,
+    600,
+    700,
+    800,
+    900,
+    1000,
+    1100,
+    1200,
+    1300,
+    1400,
+    1500,
+    1600,
+    1700,
+    1800,
+    1900,
+    2000
+  ],
+  "errors": [
+    {
+      "http_status_code": 503,
+      "error_kind": "http_status"
+    },
+    {
+      "http_status_code": 503,
+      "error_kind": "http_status"
+    }
+  ],
+  "expected": {
+    "success_percent": 90.91,
+    "samples": [
+      {
+        "name": "tpu_checks",
+        "labels": {
+          "window": "1h",
+          "result": "ok"
+        },
+        "value": 20
+      },
+      {
+        "name": "tpu_checks",
+        "labels": {
+          "window": "1h",
+          "result": "error"
+        },
+        "value": 2
+      },
+      {
+        "name": "tpu_check_errors",
+        "labels": {
+          "window": "1h",
+          "reason": "http_status"
+        },
+        "value": 2
+      },
+      {
+        "name": "tpu_latency_seconds",
+        "labels": {
+          "quantile": "0.50"
+        },
+        "value": 1.0
+      },
+      {
+        "name": "tpu_latency_seconds",
+        "labels": {
+          "quantile": "0.95"
+        },
+        "value": 1.9
+      }
+    ]
+  }
+}

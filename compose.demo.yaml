@@ -1,0 +1,15 @@
+# Добавить после compose.yaml. В общем стенде Артемия можно подключить
+# этот файл либо перенести сервис в compose.observability.yaml.
+services:
+  demo-scheduler:
+    build: .
+    image: tpu-monitoring:a08
+    profiles: [demo]
+    command: [python, -m, scripts.demo_stand, serve, --database, /data/monitoring.db]
+    volumes:
+      - monitoring-data:/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    stop_grace_period: 75s
+    restart: "no"
