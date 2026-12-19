@@ -24,3 +24,11 @@ __pycache__
 .DS_Store
 .idea
 .vscode
+
+.observe
+release-observe
+test_reports
+ops/prometheus/targets/*
+**/*.pem
+**/*.key
+**/*.tar
