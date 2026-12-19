@@ -67,29 +67,19 @@ def upsert_configuration(conn: Connection, config: ResourceConfig, *, now: datet
     v_id = conn.execute(text("""
         INSERT INTO resource_config_versions (
           resource_id,version_number,target,check_type,port,
-          interval_seconds,timeout_seconds,up_after,down_after,heartbeat_interval_seconds,effective_at)
-        VALUES (:id,:version,:target,:type,:port,:interval,:timeout,:up_after,:down_after,:heartbeat,:at)
+          interval_seconds,timeout_seconds,up_after,down_after,heartbeat_interval_seconds,effective_at,
+          required_text,forbidden_text_json)
+        VALUES (:id,:version,:target,:type,:port,:interval,:timeout,:up_after,:down_after,:heartbeat,:at,
+                :required,:forbidden)
         RETURNING id
         """), {"id":config.id,"version":version,"target":config.target,
               "type":config.check_type.value,"port":config.port,
               "interval":config.interval_seconds,"timeout":config.timeout_seconds,
               "up_after":config.up_after,"down_after":config.down_after,
-              "heartbeat":config.heartbeat_interval_seconds,"at":now_s}).scalar_one()
-
-    if config.required_text is not None or config.forbidden_text:
-        # A1 добавляет колонки. Без миграции импорт правил отклоняется целиком.
-        columns = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(resource_config_versions)")}
-        if not {"required_text", "forbidden_text_json"} <= columns:
-            raise ValueError("Для импорта текстовых правил нужна миграция А1")
-        conn.execute(text("""
-            UPDATE resource_config_versions
-            SET required_text=:required, forbidden_text_json=:forbidden
-            WHERE id=:version
-        """), {
-            "required": config.required_text,
-            "forbidden": json.dumps(config.forbidden_text, ensure_ascii=False) if config.forbidden_text else None,
-            "version": v_id,
-        })
+              "heartbeat":config.heartbeat_interval_seconds,"at":now_s,
+              "required": config.required_text,
+              "forbidden": json.dumps(config.forbidden_text, ensure_ascii=False) if config.forbidden_text else None,
+              }).scalar_one()
 
     for r in config.expected_http_codes:
         conn.execute(text("INSERT INTO http_expected_ranges (config_version_id,code_start,code_end) VALUES (:id,:a,:b)"),

@@ -12,7 +12,7 @@ from checks.config_loader import load_config_data, load_resources
 from db.session import initialize, make_engine, read_transaction, write_transaction
 from scripts import demo_stand
 from services.resources import upsert_configuration
-from shared.schemas import CheckResultIn, ResourceConfig
+from shared.schemas import CheckResultIn
 from services.status import apply_check_result
 
 
@@ -65,17 +65,9 @@ async def test_live_demo_down_recovery_and_pause(engine, monkeypatch):
         demo_stand.create_app(engine), lifespan="on", access_log=False, log_level="error",
     ))
     task = asyncio.create_task(server.serve(sockets=[listener]))
-    supports_rules = "required_text" in ResourceConfig.model_fields
 
     def add_configs():
-        if supports_rules:
-            with write_transaction(engine) as conn:
-                conn.exec_driver_sql("ALTER TABLE resource_config_versions ADD COLUMN required_text TEXT")
-                conn.exec_driver_sql("ALTER TABLE resource_config_versions ADD COLUMN forbidden_text_json TEXT")
-                conn.exec_driver_sql("ALTER TABLE check_results ADD COLUMN headers_ms REAL")
-                conn.exec_driver_sql("ALTER TABLE check_results ADD COLUMN connect_ms REAL")
-                conn.exec_driver_sql("ALTER TABLE check_results ADD COLUMN error_kind TEXT")
-        path = "config/demo.yaml" if supports_rules else FIXTURES / "demo_base.yaml"
+        path = "config/demo.yaml"
         http, tcp = load_resources(path).resources
         http.target = f"http://127.0.0.1:{port}/login"
         tcp.port = port
@@ -119,7 +111,7 @@ async def test_live_demo_down_recovery_and_pause(engine, monkeypatch):
 
             add_configs()
             await wait_until(lambda: has_status("UP"))
-            mode = "content" if supports_rules else "unavailable"
+            mode = "content"
             await client.post("/control/mode", json={"mode": mode, "count": 3})
             await wait_until(lambda: has_status("DOWN"))
             await wait_until(lambda: has_status("UP"))
@@ -150,7 +142,6 @@ def test_combined_snapshot_after_version_change(engine):
     fixture = json.loads((FIXTURES / "metrics_control.json").read_text(encoding="utf-8"))
     config = load_resources(FIXTURES / "demo_base.yaml").resources[0]
     with write_transaction(engine) as conn:
-        conn.exec_driver_sql("ALTER TABLE check_results ADD COLUMN error_kind TEXT")
         version = upsert_configuration(conn, config, now=NOW - timedelta(hours=1))
         durations = fixture["successful_durations_ms"]
         errors = fixture["errors"]
@@ -162,10 +153,8 @@ def test_combined_snapshot_after_version_change(engine):
                 success=error is None, response_time_ms=ms,
                 http_status_code=error["http_status_code"] if error else 200,
                 error_message="Недопустимый HTTP-код: 503" if error else None,
+                error_kind=error["error_kind"] if error else None,
             ))
-        # При проверке на ветке без Н1 подставляем поля, которые появятся после А1.
-        conn.exec_driver_sql("UPDATE check_results SET error_kind='http_status' WHERE success=0")
-
     snapshot = snapshot_service.build_snapshot(engine, NOW)
     for expected in fixture["expected"]["samples"]:
         labels = {"resource_id": config.id, "check_type": "HTTP"} | expected["labels"]

@@ -71,22 +71,8 @@ async def test_stalled_body(engine, with_rules):
         assert result.error_kind == ("timeout" if with_rules else None)
 
 
-def add_a1_columns(engine):
-    # Только временная БД теста. Миграция рабочего проекта входит в А1.
-    with write_transaction(engine) as conn:
-        for table, field in (
-            ("resource_config_versions", "required_text TEXT"),
-            ("resource_config_versions", "forbidden_text_json TEXT"),
-            ("check_results", "headers_ms REAL"),
-            ("check_results", "connect_ms REAL"),
-            ("check_results", "error_kind TEXT"),
-        ):
-            conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {field}")
-
-
 @pytest.mark.asyncio
 async def test_content_results_flow_to_status_and_outbox(engine):
-    add_a1_columns(engine)
     body = b"Login"
 
     async def serve(reader, writer):

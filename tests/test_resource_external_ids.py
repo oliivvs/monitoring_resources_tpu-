@@ -51,7 +51,7 @@ def engine(database):
 def test_migration_preserves_resources_and_inbox_compatibility(database):
     db, config = database
     verify_database(db)
-    command.upgrade(config, "head")
+    command.upgrade(config, "006_resource_external_ids")
     verify_database(db)
     assert inspect(db).has_table("resource_external_ids")
     with read_transaction(db) as conn:

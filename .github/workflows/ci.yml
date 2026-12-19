@@ -108,7 +108,7 @@ jobs:
                   "SELECT version_num FROM alembic_version"
               ).fetchone()[0]
 
-              assert revision == "006_resource_external_ids"
+              assert revision == "007_probe_details"
 
               assert conn.execute(
                   "PRAGMA integrity_check"
@@ -118,7 +118,7 @@ jobs:
                   "PRAGMA foreign_key_check"
               ).fetchall()
 
-              print("PASS: SQLite migrations 001-006")
+              print("PASS: SQLite migrations 001-007")
 
           finally:
               conn.close()

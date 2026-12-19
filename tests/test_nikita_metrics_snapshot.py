@@ -127,9 +127,6 @@ def test_a1_fields_and_disabled_resource(engine):
                                check_type="TCP", port=8085, expected_http_codes=[])
     add_resource(engine, resource_id="paused", active=False)
     with write_transaction(engine) as conn:
-        conn.exec_driver_sql("ALTER TABLE check_results ADD COLUMN headers_ms REAL")
-        conn.exec_driver_sql("ALTER TABLE check_results ADD COLUMN connect_ms REAL")
-        conn.exec_driver_sql("ALTER TABLE check_results ADD COLUMN error_kind TEXT")
         http_id = add_check(conn, http_version, NOW - timedelta(seconds=1), ok=False)
         tcp_id = add_check(conn, tcp_version, NOW, resource_id="portal-tcp", code=None)
         conn.execute(text("UPDATE check_results SET headers_ms=45, error_kind='content' WHERE id=:id"),
