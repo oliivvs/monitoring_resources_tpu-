@@ -1,0 +1,6 @@
+# Только идентификаторы. Адреса целей задаются отдельно в Prometheus.
+hosts: [web-01]
+services:
+  - service_id: portal
+    resources: [portal-http, portal-tcp]
+    hosts: [web-01]
