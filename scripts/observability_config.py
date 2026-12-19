@@ -3,6 +3,7 @@ import argparse
 import base64
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import time
@@ -18,18 +19,86 @@ def write_json(path: Path, value) -> None:
     tmp.replace(path)
 
 
-def targets(directory: Path, env: str) -> None:
+def targets(directory: Path, env: str, inventory: dict | None = None) -> None:
+    """Адреса остаются в закрытом file_sd. Ожидаемые ряды не содержат адресов."""
     if env not in ("dev", "prod"):
         raise ValueError("Укажите dev или prod")
+    if inventory is None:
+        inventory = {}
+    if not isinstance(inventory, dict) or inventory.keys() - {"nodes", "apps"}:
+        raise ValueError("Ожидаются списки nodes и apps")
+    jobs, nodes, apps = [], [], []
+    expected = []
+
+    def expect(job, **labels):
+        expected.append({"record": "tpu:expected_target", "expr": "vector(1)",
+                         "labels": {"env": env, "target_job": job, **labels}})
+
+    expect("tpu-api")
+    selectors = []
+    for key, label, job, entries in (
+        ("nodes", "host_id", "node", nodes), ("apps", "service_id", "app", apps),
+    ):
+        seen = set()
+        for target in inventory.get(key, []):
+            identifier = target[label]
+            addresses = [target["address"], *target.get("replicas", [])]
+            if job == "node" and len(addresses) > 1:
+                raise ValueError("Для каждого узла требуется отдельный host_id")
+            if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,128}", identifier) or identifier in seen:
+                raise ValueError(f"Некорректный или повторный {label}")
+            if any(not re.fullmatch(r"[a-zA-Z0-9_.-]+:[1-9][0-9]{0,4}", addr)
+                   or int(addr.split(":")[1]) > 65535 for addr in addresses):
+                raise ValueError("Ожидается адрес узла с портом, без параметров и секретов")
+            if (len(set(addresses)) != len(addresses)
+                    or any(set(addresses).intersection(t["targets"]) for t in entries)):
+                raise ValueError("Цель указана дважды")
+            seen.add(identifier)
+            entries.append({"targets": addresses, "labels": {"env": env, label: identifier}})
+            expect(job, **{label: identifier})
+            if job == "node":
+                # Не суммируем виртуальные интерфейсы с физическими и разделы с диском.
+                for field, series, suffix in (
+                    ("disks", "disk_(read_bytes|written_bytes)_total", ";"),
+                    ("interfaces", "network_(receive|transmit)_bytes_total", ";"),
+                    ("mounts", "filesystem_(avail|size)_bytes", None),
+                ):
+                    choices = target[field]
+                    if not isinstance(choices, list) or not choices or "lo" in choices:
+                        raise ValueError(f"Нужен явный список {field} без loopback")
+                    for choice in choices:
+                        if not re.fullmatch(r"[a-zA-Z0-9_./-]+", choice):
+                            raise ValueError(f"Некорректное имя в {field}")
+                    pattern = "(" + "|".join(x.replace(".", "[.]") for x in choices) + ")"
+                    match = ".*;" + pattern if suffix is None else pattern + suffix
+                    safe_id = identifier.replace(".", "[.]")
+                    selectors.append(f"node_{series};{safe_id};{match}")
+    selectors.append("node_(cpu_seconds_total|load(1|5|15)|memory_Mem(Total|Available)_bytes);.*")
+    jobs.append({
+        "job_name": "node",
+        "file_sd_configs": [{"files": ["/etc/prometheus/targets/nodes.json"]}],
+        "metric_relabel_configs": [{
+            "source_labels": ["__name__", "host_id", "device", "mountpoint"],
+            "action": "keep", "regex": "|".join(selectors),
+        }],
+    })
+    if apps:
+        jobs.append({
+            "job_name": "app",
+            "file_sd_configs": [{"files": ["/etc/prometheus/targets/apps.json"]}],
+            "metric_relabel_configs": [
+                {"source_labels": ["__name__", "traffic", "code"],
+                 "action": "keep", "regex": "http_requests_total;user;[1-5][0-9]{2}"},
+                {"action": "labelkeep", "regex": "__name__|env|job|instance|service_id|traffic|code"},
+            ],
+        })
     directory.mkdir(exist_ok=True, parents=True)
     directory.chmod(0o755)  # внутри каталога 0700, доступен только через bind mount
     write_json(directory / "api.json", [{"targets": ["api:8000"], "labels": {"env": env}}])
-    write_json(directory / "nodes.json", [])
-    write_json(directory / "expected.yml", {"groups": [{
-        "name": "tpu-expected",
-        "rules": [{"record": "tpu:expected_target", "expr": "vector(1)",
-                   "labels": {"env": env, "target_job": "tpu-api"}}],
-    }]})
+    write_json(directory / "nodes.json", nodes)
+    write_json(directory / "apps.json", apps)
+    write_json(directory / "jobs.yml", {"scrape_configs": jobs})
+    write_json(directory / "expected.yml", {"groups": [{"name": "tpu-expected", "rules": expected}]})
 
 
 def prepare(root: Path, profile: str) -> None:
@@ -69,7 +138,11 @@ def prepare(root: Path, profile: str) -> None:
     config.touch(mode=0o600)
     config.chmod(0o600)
     config.write_text("".join(f"{k}={v}\n" for k, v in settings.items()), encoding="ascii")
-    targets(root / "targets", settings["MONITORING_TPU_ENVIRONMENT"])
+    inventory = {"nodes": [{
+        "host_id": "web-01", "address": "node-exporter:9100", "interfaces": ["eth0"],
+        "disks": ["vda", "sda", "nvme0n1"], "mounts": ["/"],
+    }]} if profile == "pilot" else {}
+    targets(root / "targets", settings["MONITORING_TPU_ENVIRONMENT"], inventory)
 
 
 class LocalOnly(urllib.request.HTTPRedirectHandler):
@@ -116,10 +189,20 @@ def ensure_viewer(root: Path) -> None:
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["prepare", "viewer"])
-    parser.add_argument("profile", choices=["pilot", "load-on", "load-off"])
+    parser.add_argument("action", choices=["prepare", "viewer", "targets"])
+    parser.add_argument("profile", choices=["pilot", "load-on", "load-off", "external"])
+    parser.add_argument("--inventory", type=Path)
     args = parser.parse_args()
     root = Path(".observe") / args.profile
+    if args.action == "targets":
+        if args.profile != "external" or not args.inventory:
+            parser.error("Для внешних узлов укажите external --inventory <закрытый JSON>")
+        root.mkdir(mode=0o700, exist_ok=True, parents=True)
+        targets(root / "targets", os.environ["MONITORING_TPU_ENVIRONMENT"],
+                json.loads(args.inventory.read_text(encoding="utf-8")))
+        return
+    if args.profile == "external":
+        parser.error("Это действие доступно только для DEV")
     if args.action == "prepare":
         prepare(root, args.profile)
     else:

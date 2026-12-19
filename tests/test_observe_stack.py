@@ -43,3 +43,26 @@ def test_deployment_stays_internal():
     ds = yaml.safe_load(Path("ops/grafana/provisioning/datasources/prometheus.yaml").read_text())
     assert ds["datasources"][0]["uid"] == "tpu-prom"
     assert not ds["datasources"][0]["editable"]
+
+
+def test_node_and_optional_application_are_explicit(tmp_path):
+    prepare(tmp_path, "pilot")
+    directory = tmp_path / "targets"
+    jobs = json.loads((directory / "jobs.yml").read_text())["scrape_configs"]
+    assert [job["job_name"] for job in jobs] == ["node"]
+    import re
+    devices = jobs[0]["metric_relabel_configs"][0]["regex"]
+    assert re.fullmatch(devices, "node_network_receive_bytes_total;web-01;eth0;")
+    assert not re.fullmatch(devices, "node_network_receive_bytes_total;web-01;lo;")
+    assert re.fullmatch(devices, "node_filesystem_avail_bytes;web-01;overlay;/")
+    assert not re.fullmatch(devices, "node_filesystem_avail_bytes;web-01;overlay;/tmp")
+    app = {"service_id": "portal", "address": "app.example.invalid:9101"}
+    targets(directory, "prod", {"apps": [app]})
+    assert json.loads((directory / "apps.json").read_text())[0]["labels"]["env"] == "prod"
+    assert "app.example.invalid" not in (directory / "expected.yml").read_text()
+    for bad in ([app, app], [dict(app, address="url.invalid:1/sensitive")]):
+        with pytest.raises(ValueError):
+            targets(directory, "dev", {"apps": bad})
+    compose = yaml.safe_load(Path("compose.observability.yaml").read_text())
+    assert "ports" not in compose["services"]["node-exporter"]
+    assert "volumes" not in compose["services"]["node-exporter"]
