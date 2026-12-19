@@ -30,3 +30,9 @@ htmlcov/
 Thumbs.db
 
 test_reports/
+
+# DEV и комплект для передачи
+.observe/
+release-observe/
+ops/prometheus/targets/*
+!ops/prometheus/targets/README.md

@@ -36,22 +36,25 @@ HeartbeatWorker добавляет HEARTBEAT. Sender отправляет соб
 используйте отдельный проект, `compose.mock.yaml` и тестовый секрет
 `MONITORING_MOCK_EVENT_TOKEN`. Проверка с Mock API не подтверждает приём на стенде ОКО.
 
-1. Команда ОКО выдаёт домен и задаёт `OKO_MONITORING_EVENT_TOKEN` на своей
-   стороне. Передайте этот же секрет Sender как `MONITORING_EVENT_TOKEN`
-   по защищённому каналу через секреты CI/CD или локальный исключённый из Git
-   файл окружения. При компрометации синхронно замените секрет с обеих сторон.
+1. Скопируйте [шаблон для ОКО ТПУ](../examples/oko.env.example) в `.env.oko`
+   в корне проекта. В локальной копии заполните только `OKO_MONITORING_EVENT_TOKEN`.
+   Строка ниже подставит его значение в `MONITORING_EVENT_TOKEN` для Sender.
+   Файл `.env.oko` исключён из Git и контекста Docker. Ограничьте доступ к нему
+   владельцем. При замене секрета обновите его с обеих сторон.
 2. Задайте `MONITORING_EVENT_POST_URL` с конечным адресом
-   `https://<домен-ОКО>/api/v1/status/events` и `MONITORING_EVENT_TIMEOUT_SECONDS`
+   `https://oko.red.tpu.ru/api/v1/status/events` и `MONITORING_EVENT_TIMEOUT_SECONDS`
    (по умолчанию 5 с). Sender использует POST с JSON, Bearer, TLS и портом 443
    без перехода по редиректам. Секреты Pull и Oracle Sync должны быть отдельными.
 3. В `MONITORING_ALLOWED_HOSTS` и `MONITORING_ALLOWED_PORTS` укажите разрешённые
    цели проверок через запятую. Пустые списки блокируют проверки. Убедитесь,
    что адреса разрешены действующей сетевой политикой мониторинга.
-4. В PowerShell из корня проекта проверьте сборку конфигурации. Не публикуйте
-   полный вывод Compose с подставленными секретами.
+4. Проверьте, что переменные адреса и токена в оболочке не переопределяют
+   значения файла. В PowerShell из корня проекта проверьте конфигурацию
+   без запуска сервисов. Не публикуйте полный вывод Compose с подставленными
+   секретами. Для тестового проекта с Mock API используйте отдельные настройки.
 
 ```powershell
-$files = '-f','compose.yaml','-f','compose.heartbeat.yaml'
+$files = '--env-file','.env.oko','-p','tpu-oko','-f','compose.yaml','-f','compose.heartbeat.yaml'
 docker compose @files config --quiet
 ```
 
