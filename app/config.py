@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Literal
 
 from pydantic import AnyHttpUrl, Field, SecretStr
@@ -57,6 +58,12 @@ class AppSettings(BaseSettings):
     # Новые, независимые секреты для входящих интеграций.
     read_token: SecretStr | None = None
     tpu_sync_token: SecretStr | None = None
+
+    metrics_enabled: bool = False
+    metrics_token_file: Path | None = Field(default=None, repr=False)
+    observability_file: Path = (
+        Path(__file__).resolve().parents[1] / "config" / "observability.empty.yaml"
+    )
 
     def sender_destination(self) -> tuple[str, SecretStr]:
         """Проверяется только при запуске Sender и перед резервированием события."""
