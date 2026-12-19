@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: Мониторинг ТПУ
+    folder: ТПУ
+    type: file
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/tpu-panels
