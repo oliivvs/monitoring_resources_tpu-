@@ -8,17 +8,19 @@ case "$profile" in pilot|load-on|load-off) ;; *) echo "Неизвестный п
 action=${1:-help}
 if [[ $# -gt 0 ]]; then shift; fi
 state=".observe/$profile"
+project="tpu-observe-$profile"
 export TPU_OBSERVE_STATE="./$state"
 export TPU_MONITORING_IMAGE=tpu-monitoring:observe-v3
 if [[ -f OBSERVE_REVISION ]]; then
     revision=$(cat OBSERVE_REVISION)
     [[ $revision =~ ^[a-f0-9]{7,40}$ ]] || exit 2
     export TPU_MONITORING_IMAGE="tpu-monitoring:observe-v3-$revision"
+    project="$project-$revision"
 fi
-unset MONITORING_EVENT_POST_URL MONITORING_EVENT_TOKEN MONITORING_MOCK_EVENT_TOKEN \
+unset MONITORING_MOCK_CONTROL_ENABLED MONITORING_EVENT_POST_URL MONITORING_EVENT_TOKEN MONITORING_MOCK_EVENT_TOKEN \
       MONITORING_READ_TOKEN MONITORING_TPU_SYNC_TOKEN MONITORING_TPU_ENVIRONMENT \
       MONITORING_METRICS_ENABLED MONITORING_OBSERVABILITY_FILE COMPOSE_PROFILES
-files=(-p "tpu-observe-$profile" --env-file "$state/dev.env" -f compose.yaml
+files=(-p "$project" --env-file "$state/dev.env" -f compose.yaml
        -f compose.heartbeat.yaml -f compose.mock.yaml -f compose.observability.yaml --profile demo)
 compose() { docker compose "${files[@]}" "$@"; }
 demo() { compose exec -T demo-scheduler python -m scripts.demo_stand "$@"; }
@@ -79,9 +81,28 @@ case "$action" in
             prometheus|grafana|node-exporter) compose "$action" "$1" ;;
             *) exit 2 ;;
         esac ;;
+    receiver)
+        compose exec -T mock-api python -m scripts.observe_demo receiver "$@" ;;
+    outbox)
+        compose exec -T api python -m scripts.observe_demo outbox ;;
+    load)
+        options=(--seconds "${1:-1800}")
+        if [[ $profile == load-off ]]; then options+=(--no-metrics); fi
+        [[ $profile != pilot ]] || { echo "Для П6 используйте TPU_DEMO_PROFILE=load-on или load-off" >&2; exit 2; }
+        compose exec -T api python -m scripts.observe_demo load "${options[@]}" ;;
+    rollback)
+        compose stop grafana prometheus node-exporter
+        export MONITORING_METRICS_ENABLED=false
+        compose up -d --no-deps --no-build --pull never api ;;
+    verify)
+        python3 -m scripts.verify_observability "$profile" ;;
     check)
         compose run --rm --no-deps --pull never -T --entrypoint /bin/promtool prometheus \
             check config /etc/prometheus/prometheus.yml
+        compose run --rm --no-deps --pull never -T --entrypoint /bin/promtool prometheus \
+            check rules /etc/prometheus/rules.yml
+        compose run --rm --no-deps --pull never -T --entrypoint /bin/promtool prometheus \
+            test rules /etc/prometheus/rules.test.yml
         ;;
-    *) echo "Команды: prepare, up [--fast] [--offline], ps, logs, check, status, set, pause, resume, import, stop, start, down" ;;
+    *) echo "Команды: prepare, up [--fast] [--offline], ps, logs, check, verify, receiver, outbox, load, rollback, status, set, pause, resume, import, stop, start, down" ;;
 esac
