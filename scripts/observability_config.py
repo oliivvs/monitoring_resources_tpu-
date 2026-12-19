@@ -126,6 +126,7 @@ def prepare(root: Path, profile: str) -> None:
     registry = "observability.yaml" if profile == "pilot" else "observability.empty.yaml"
     settings = {
         "MONITORING_TPU_ENVIRONMENT": "dev",
+        "MONITORING_MOCK_CONTROL_ENABLED": "true",
         "MONITORING_EVENT_POST_URL": "https://oko.example.invalid/api/v1/status/events",
         "MONITORING_EVENT_TOKEN": values["event"],
         "MONITORING_MOCK_EVENT_TOKEN": values["mock"],

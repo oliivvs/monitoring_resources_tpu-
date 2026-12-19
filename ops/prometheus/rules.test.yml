@@ -1,0 +1,354 @@
+# promtool test rules ops/prometheus/rules.test.yml
+# Проверки событий и API выполняются отдельно. Здесь моделируем их отображение
+# через метрики и порядок появления и снятия предупреждений.
+rule_files:
+  - rules.yml
+evaluation_interval: 30s
+
+tests:
+  - name: П1–П2. Краткий отказ, подтверждённый DOWN и восстановление только HTTP
+    interval: 30s
+    input_series:
+      - series: 'up{job="tpu-api",env="dev"}'
+        values: '1x9'
+      - series: 'tpu_snapshot_success{job="tpu-api",env="dev"}'
+        values: '1x9'
+      - series: 'tpu_snapshot_timestamp_seconds{job="tpu-api",env="dev"}'
+        values: '0+30x9'
+      - series: 'tpu_resource_active{job="tpu-api",env="dev",resource_id="portal-http",check_type="HTTP"}'
+        values: '1x9'
+      - series: 'tpu_last_check_timestamp_seconds{job="tpu-api",env="dev",resource_id="portal-http",check_type="HTTP"}'
+        values: '0+30x9'
+      - series: 'tpu_last_check_success{job="tpu-api",env="dev",resource_id="portal-http",check_type="HTTP"}'
+        values: '1 0 0 1 0 0 0 1 1'
+      - series: 'tpu_resource_status{job="tpu-api",env="dev",resource_id="portal-http",check_type="HTTP",status="DOWN"}'
+        values: '0 0 0 0 0 0 1 1 0'
+      - series: 'tpu_http_status_code{job="tpu-api",env="dev",resource_id="portal-http",check_type="HTTP"}'
+        values: '200 503 503 200 200 200 200 200 200'
+      - series: 'tpu_resource_active{job="tpu-api",env="dev",resource_id="portal-tcp",check_type="TCP"}'
+        values: '1x9'
+      - series: 'tpu_last_check_timestamp_seconds{job="tpu-api",env="dev",resource_id="portal-tcp",check_type="TCP"}'
+        values: '0+30x9'
+      - series: 'tpu_resource_status{job="tpu-api",env="dev",resource_id="portal-tcp",check_type="TCP",status="DOWN"}'
+        values: '0x9'
+    alert_rule_test:
+      - alertname: TpuResourceDown
+        eval_time: 1m
+        exp_alerts: []
+      - alertname: TpuResourceDown
+        eval_time: 3m
+        exp_alerts: &http_down
+          - exp_labels: {env: dev, resource_id: portal-http, check_type: HTTP, severity: critical}
+            exp_annotations:
+              summary: Подтверждён отказ службы
+              value: '1'
+              dashboard: '/d/tpu-overview/overview?var-env=dev&var-resource_id=portal-http'
+              action: Посмотреть последнюю ошибку проверки и журнал службы.
+      - alertname: TpuResourceDown
+        eval_time: 3m30s
+        exp_alerts: *http_down
+      - alertname: TpuResourceDown
+        eval_time: 4m
+        exp_alerts: []
+
+  - name: П3. Разница p95 со вчерашним часовым окном
+    interval: 1d
+    input_series:
+      - series: 'tpu_latency_seconds{env="dev",resource_id="portal-http",check_type="HTTP",quantile="0.95"}'
+        values: '0.4 0.6'
+    promql_expr_test:
+      - expr: 'round(1000 * (tpu_latency_seconds{quantile="0.95"} - tpu_latency_seconds{quantile="0.95"} offset 1d))'
+        eval_time: 1d
+        exp_samples:
+          - labels: '{env="dev",resource_id="portal-http",check_type="HTTP",quantile="0.95"}'
+            value: 200
+      - expr: 'round(100 * (tpu_latency_seconds{quantile="0.95"} / (tpu_latency_seconds{quantile="0.95"} offset 1d > 0) - 1))'
+        eval_time: 1d
+        exp_samples:
+          - labels: '{env="dev",resource_id="portal-http",check_type="HTTP",quantile="0.95"}'
+            value: 50
+
+  - name: П3. Разные пороги HTTP и TCP, минимум 20 проб, непрерывная выдержка
+    interval: 30s
+    input_series:
+      - series: 'up{job="tpu-api",env="dev"}'
+        values: '1x24'
+      - series: 'tpu_snapshot_success{job="tpu-api",env="dev"}'
+        values: '1x24'
+      - series: 'tpu_snapshot_timestamp_seconds{job="tpu-api",env="dev"}'
+        values: '0+30x24'
+      - series: 'tpu_resource_active{job="tpu-api",env="dev",resource_id="portal-http",check_type="HTTP"}'
+        values: '1x24'
+      - series: 'tpu_last_check_timestamp_seconds{job="tpu-api",env="dev",resource_id="portal-http",check_type="HTTP"}'
+        values: '0+30x24'
+      - series: 'tpu_latency_seconds{job="tpu-api",env="dev",resource_id="portal-http",check_type="HTTP",quantile="0.95"}'
+        values: '2.5 2.5 2 2.5x20 2'
+      - series: 'tpu_checks{job="tpu-api",env="dev",resource_id="portal-http",check_type="HTTP",window="1h",result="ok"}'
+        values: '20x24'
+      - series: 'tpu_resource_active{job="tpu-api",env="dev",resource_id="portal-tcp",check_type="TCP"}'
+        values: '1x24'
+      - series: 'tpu_last_check_timestamp_seconds{job="tpu-api",env="dev",resource_id="portal-tcp",check_type="TCP"}'
+        values: '0+30x24'
+      - series: 'tpu_latency_seconds{job="tpu-api",env="dev",resource_id="portal-tcp",check_type="TCP",quantile="0.95"}'
+        values: '0.6x23 0.5'
+      - series: 'tpu_checks{job="tpu-api",env="dev",resource_id="portal-tcp",check_type="TCP",window="1h",result="ok"}'
+        values: '19 19 19 20x21'
+    alert_rule_test:
+      - alertname: TpuResourceSlow
+        eval_time: 11m
+        exp_alerts: []
+      - alertname: TpuResourceSlow
+        eval_time: 11m30s
+        exp_alerts:
+          - exp_labels: {env: dev, resource_id: portal-http, check_type: HTTP, severity: warning}
+            exp_annotations:
+              summary: Медленный ответ
+              value: '2.5 с'
+              dashboard: '/d/tpu-overview/overview?var-env=dev&var-resource_id=portal-http'
+              action: Сравнить p95 за час со вчерашним и проверить нагрузку на связанные узлы.
+          - exp_labels: {env: dev, resource_id: portal-tcp, check_type: TCP, severity: warning}
+            exp_annotations:
+              summary: Медленный ответ
+              value: '0.6 с'
+              dashboard: '/d/tpu-overview/overview?var-env=dev&var-resource_id=portal-tcp'
+              action: Сравнить p95 за час со вчерашним и проверить нагрузку на связанные узлы.
+      - alertname: TpuResourceSlow
+        eval_time: 12m
+        exp_alerts: []
+
+  - name: П4 и П7. Пропуски, отключение ресурса и начало новой версии до первой пробы
+    interval: 30s
+    input_series:
+      - series: 'up{job="tpu-api",env="dev"}'
+        values: '1x12'
+      - series: 'tpu_snapshot_success{job="tpu-api",env="dev"}'
+        values: '1x12'
+      - series: 'tpu_snapshot_timestamp_seconds{job="tpu-api",env="dev"}'
+        values: '0+30x12'
+      - series: 'tpu_resource_active{job="tpu-api",env="dev",resource_id="first",check_type="TCP"}'
+        values: '1x12'
+      - series: 'tpu_config_since_seconds{job="tpu-api",env="dev",resource_id="first",check_type="TCP"}'
+        values: '0x12'
+      - series: 'tpu_last_check_timestamp_seconds{job="tpu-api",env="dev",resource_id="first",check_type="TCP"}'
+        values: '_x12 360'
+      - series: 'tpu_resource_active{job="tpu-api",env="dev",resource_id="disabled",check_type="HTTP"}'
+        values: '0x12'
+      - series: 'tpu_config_since_seconds{job="tpu-api",env="dev",resource_id="disabled",check_type="HTTP"}'
+        values: '0x12'
+      - series: 'tpu_resource_active{job="tpu-api",env="dev",resource_id="portal-http",check_type="HTTP"}'
+        values: '1x12'
+      - series: 'tpu_last_check_timestamp_seconds{job="tpu-api",env="dev",resource_id="portal-http",check_type="HTTP"}'
+        values: '0x11 stale'
+      - series: 'tpu_config_since_seconds{job="tpu-api",env="dev",resource_id="portal-http",check_type="HTTP"}'
+        values: '0x11 360'
+      - series: 'tpu_resource_status{job="tpu-api",env="dev",resource_id="portal-http",check_type="HTTP",status="DOWN"}'
+        values: '1x12'
+    alert_rule_test:
+      - alertname: TpuResourceDown
+        eval_time: 5m
+        exp_alerts: *http_down
+      - alertname: TpuResourceDown
+        eval_time: 5m30s
+        exp_alerts: []
+      - alertname: TpuResourceDown
+        eval_time: 6m
+        exp_alerts: []
+      - alertname: TpuResourceStale
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: TpuResourceStale
+        eval_time: 6m
+        exp_alerts: []
+    promql_expr_test:
+      - expr: 'sum by (resource_id) (ALERTS{alertname="TpuResourceStale",alertstate="firing"})'
+        eval_time: 5m30s
+        exp_samples:
+          - labels: '{resource_id="first"}'
+            value: 1
+          - labels: '{resource_id="portal-http"}'
+            value: 1
+
+  - name: П5–П6. Очередь, ошибка сбора снимка, задержка снимка, восстановление
+    interval: 30s
+    input_series:
+      - series: 'up{job="tpu-api",env="dev"}'
+        values: '1x9'
+      - series: 'tpu_snapshot_success{job="tpu-api",env="dev"}'
+        values: '1 1 0 1 1 1 1 1 1 1'
+      - series: 'tpu_snapshot_timestamp_seconds{job="tpu-api",env="dev"}'
+        values: '0 30 30 90 90 90 90 90 240 270'
+      - series: 'tpu_outbox_oldest_pending_seconds{job="tpu-api",env="dev"}'
+        values: '300 330x6 0 0'
+      - series: 'tpu_outbox_events{job="tpu-api",env="dev",delivery_status="FAILED"}'
+        values: '0 1x6 0 0'
+    promql_expr_test:
+      - expr: &firing 'sum by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 0m
+        exp_samples: []
+      - expr: *firing
+        eval_time: 30s
+        exp_samples: &queue
+          - labels: '{alertname="TpuOutboxDelayed"}'
+            value: 1
+          - labels: '{alertname="TpuOutboxFailed"}'
+            value: 1
+      - expr: *firing
+        eval_time: 1m
+        exp_samples:
+          - labels: '{alertname="TpuSnapshotFailed"}'
+            value: 1
+      - expr: *firing
+        eval_time: 3m
+        exp_samples: *queue
+      - expr: *firing
+        eval_time: 3m30s
+        exp_samples:
+          - labels: '{alertname="TpuSnapshotStale"}'
+            value: 1
+      - expr: *firing
+        eval_time: 4m
+        exp_samples: []
+
+  - name: П4 и П8. Потеря источника, исчезновение ряда, независимое восстановление
+    interval: 30s
+    input_series:
+      - series: 'tpu:expected_target{env="dev",target_job="node",host_id="web-01"}'
+        values: '1x6'
+      - series: 'tpu:expected_target{env="dev",target_job="app",service_id="portal"}'
+        values: '1x6'
+      - series: 'tpu:expected_target{env="dev",target_job="tpu-api"}'
+        values: '1x6'
+      - series: 'up{job="tpu-api",env="dev"}'
+        values: '1 0 0 0 0 1 1'
+      - series: 'up{job="app",env="dev",service_id="portal"}'
+        values: '1 stale _ _ _ 1 1'
+      - series: 'up{job="node",env="dev",host_id="web-01"}'
+        values: '1 stale _ _ _ _ 1'
+      - series: 'tpu_snapshot_success{job="tpu-api",env="dev"}'
+        values: '1x6'
+      - series: 'tpu_snapshot_timestamp_seconds{job="tpu-api",env="dev"}'
+        values: '0+30x6'
+      - series: 'tpu_outbox_oldest_pending_seconds{job="tpu-api",env="dev"}'
+        values: '400x6'
+    promql_expr_test:
+      - expr: *firing
+        eval_time: 1m30s
+        exp_samples: []
+      - expr: *firing
+        eval_time: 2m
+        exp_samples:
+          - labels: '{alertname="TpuTargetUnavailable"}'
+            value: 3
+      - expr: *firing
+        eval_time: 3m
+        exp_samples:
+          - labels: '{alertname="TpuOutboxDelayed"}'
+            value: 1
+    alert_rule_test:
+      - alertname: TpuTargetUnavailable
+        eval_time: 2m30s
+        exp_alerts:
+          - exp_labels: {env: dev, target_job: node, host_id: web-01, severity: critical}
+            exp_annotations:
+              summary: Цель node недоступна
+              value: '0'
+              dashboard: '/d/tpu-monitoring/monitoring?var-env=dev'
+              action: Сверить реестр целей с Targets в Prometheus и проверить доступ из сети сборщика.
+
+  - name: Нагрузка общего узла. Выдержка для памяти, диска и CPU, остановка экспортёра
+    interval: 30s
+    input_series:
+      - series: 'up{job="node",env="dev",host_id="web-01"}'
+        values: '1x21 0 1'
+      - series: 'node_cpu_seconds_total{job="node",env="dev",host_id="web-01",mode="idle",cpu="0"}'
+        values: '0+3x23'
+      - series: 'node_cpu_seconds_total{job="node",env="dev",host_id="web-01",mode="idle",cpu="1"}'
+        values: '0+3x23'
+      - series: 'node_memory_MemTotal_bytes{job="node",env="dev",host_id="web-01"}'
+        values: '17179869184x23'
+      - series: 'node_memory_MemAvailable_bytes{job="node",env="dev",host_id="web-01"}'
+        values: '1073741824x22 4294967296'
+      - series: 'node_filesystem_size_bytes{job="node",env="dev",host_id="web-01",mountpoint="/data"}'
+        values: '1000x23'
+      - series: 'node_filesystem_avail_bytes{job="node",env="dev",host_id="web-01",mountpoint="/data"}'
+        values: '99x22 100'
+    promql_expr_test:
+      - expr: *firing
+        eval_time: 4m30s
+        exp_samples: []
+      - expr: *firing
+        eval_time: 5m
+        exp_samples:
+          - labels: '{alertname="TpuLowMemory"}'
+            value: 1
+      - expr: *firing
+        eval_time: 10m
+        exp_samples:
+          - labels: '{alertname="TpuLowMemory"}'
+            value: 1
+          - labels: '{alertname="TpuLowDisk"}'
+            value: 1
+      - expr: *firing
+        eval_time: 10m30s
+        exp_samples:
+          - labels: '{alertname="TpuLowMemory"}'
+            value: 1
+          - labels: '{alertname="TpuLowDisk"}'
+            value: 1
+          - labels: '{alertname="TpuHighCpu"}'
+            value: 1
+      - expr: *firing
+        eval_time: 11m
+        exp_samples: []
+      - expr: *firing
+        eval_time: 11m30s
+        exp_samples: []
+      - expr: '100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)'
+        eval_time: 11m30s
+        exp_samples:
+          - labels: '{job="node",env="dev",host_id="web-01"}'
+            value: 75
+      - expr: '(node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / 1024^3'
+        eval_time: 11m30s
+        exp_samples:
+          - labels: '{job="node",env="dev",host_id="web-01"}'
+            value: 12
+
+  - name: Трафик. Сброс счётчика, 9000 запросов и 90 ошибок, нулевой поток и потеря источника
+    interval: 30s
+    input_series:
+      - series: 'up{job="app",env="dev",service_id="portal",instance="a"}'
+        values: '1x10 0'
+      - series: 'up{job="app",env="dev",service_id="portal",instance="b"}'
+        values: '1x11'
+      - series: 'http_requests_total{job="app",traffic="user",env="dev",service_id="portal",instance="a",code="200"}'
+        values: '1000+300x4 300+300x6'
+      - series: 'http_requests_total{job="app",traffic="user",env="dev",service_id="portal",instance="b",code="200"}'
+        values: '0+591x11'
+      - series: 'http_requests_total{job="app",traffic="user",env="dev",service_id="portal",instance="b",code="503"}'
+        values: '0+9x11'
+      - series: 'http_requests_total{job="app",traffic="probe",env="dev",service_id="portal",instance="b",code="503"}'
+        values: '0+300x11'
+      - series: 'up{job="app",env="dev",service_id="empty",instance="c"}'
+        values: '1x11'
+      - series: 'http_requests_total{job="app",traffic="user",env="dev",service_id="empty",instance="c",code="200"}'
+        values: '0x11'
+    promql_expr_test:
+      - expr: 'tpu:requests_per_second:rate5m'
+        eval_time: 5m
+        exp_samples:
+          - labels: 'tpu:requests_per_second:rate5m{env="dev",service_id="portal"}'
+            value: 30
+          - labels: 'tpu:requests_per_second:rate5m{env="dev",service_id="empty"}'
+            value: 0
+      - expr: '100 * tpu:errors_5xx_per_second:rate5m / (tpu:requests_per_second:rate5m > 0)'
+        eval_time: 5m
+        exp_samples:
+          - labels: '{env="dev",service_id="portal"}'
+            value: 1
+      - expr: 'tpu:requests_per_second:rate5m{service_id="portal"}'
+        eval_time: 5m30s
+        exp_samples: []
+      - expr: 'tpu:errors_5xx_per_second:rate5m{service_id="portal"}'
+        eval_time: 5m30s
+        exp_samples: []

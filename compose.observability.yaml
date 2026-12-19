@@ -19,7 +19,7 @@ services:
     profiles: [demo]
     build: .
     init: true
-    command: [python, -m, scripts.demo_stand, serve, --database, /data/monitoring.db]
+    command: [python, -m, scripts.observe_demo, serve, --database, /data/monitoring.db]
     volumes: [monitoring-data:/data]
     depends_on:
       migrate:
