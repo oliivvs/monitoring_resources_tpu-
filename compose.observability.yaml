@@ -1,0 +1,68 @@
+# Дополнение к compose.yaml + compose.heartbeat.yaml. Для DEV также compose.mock.yaml.
+x-app: &app
+  image: ${TPU_MONITORING_IMAGE:-tpu-monitoring:observe-v3}
+
+services:
+  migrate: *app
+  api:
+    <<: *app
+    environment:
+      MONITORING_METRICS_ENABLED: ${MONITORING_METRICS_ENABLED:-true}
+      MONITORING_METRICS_TOKEN_FILE: /run/secrets/tpu_metrics_token
+      MONITORING_OBSERVABILITY_FILE: ${MONITORING_OBSERVABILITY_FILE:-config/observability.empty.yaml}
+    secrets: [tpu_metrics_token]
+  sender: *app
+  heartbeat: *app
+  scheduler: *app
+  demo-scheduler:
+    <<: *app
+    profiles: [demo]
+    build: .
+    init: true
+    command: [python, -m, scripts.demo_stand, serve, --database, /data/monitoring.db]
+    volumes: [monitoring-data:/data]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+    stop_grace_period: 75s
+
+  prometheus:
+    image: prom/prometheus:v3.5.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+    secrets: [tpu_metrics_token]
+    volumes:
+      - ./ops/prometheus:/etc/prometheus:ro
+      - ${TPU_OBSERVE_STATE:-./.observe/pilot}/targets:/etc/prometheus/targets:ro
+      - prometheus-data:/prometheus
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.2.1
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_AUTO_ASSIGN_ORG_ROLE: Viewer
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    secrets: [grafana_admin]
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/var/lib/tpu-panels:ro
+    restart: unless-stopped
+
+secrets:
+  tpu_metrics_token:
+    file: ${TPU_OBSERVE_STATE:-./.observe/pilot}/secrets/metrics
+  grafana_admin:
+    file: ${TPU_OBSERVE_STATE:-./.observe/pilot}/secrets/grafana_admin
+volumes:
+  prometheus-data:
+  grafana-data:

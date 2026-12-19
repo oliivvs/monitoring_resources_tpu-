@@ -2,7 +2,7 @@
 services:
   mock-api:
     build: .
-    image: tpu-monitoring:a08
+    image: ${TPU_MONITORING_IMAGE:-tpu-monitoring:a08}
     command: [python, -m, uvicorn, mock_api.main:app, --host, 0.0.0.0, --port, "8001"]
     environment:
       MONITORING_EVENT_TOKEN: ${MONITORING_MOCK_EVENT_TOKEN:?Set MONITORING_MOCK_EVENT_TOKEN}

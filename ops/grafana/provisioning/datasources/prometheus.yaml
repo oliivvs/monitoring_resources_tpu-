@@ -1,0 +1,9 @@
+apiVersion: 1
+datasources:
+  - name: Prometheus ТПУ
+    type: prometheus
+    uid: tpu-prom
+    url: http://prometheus:9090
+    access: proxy
+    isDefault: true
+    editable: false
