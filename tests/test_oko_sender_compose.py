@@ -22,16 +22,16 @@ def compose_cli():
         pytest.skip("Для проверки итоговой конфигурации нужен Docker Compose")
 
 
-def render(tmp_path, *, mock=False, **variables):
-    empty_env = tmp_path / "empty.env"
-    empty_env.touch()
+def render(tmp_path, *, mock=False, profile="", **variables):
+    env_file = tmp_path / "sender.env"
+    env_file.write_text(profile, encoding="utf-8")
     env = {
         key: value
         for key, value in os.environ.items()
-        if not key.upper().startswith(("MONITORING_", "COMPOSE_", "ORACLE_LAB_"))
+        if not key.upper().startswith(("MONITORING_", "COMPOSE_", "ORACLE_LAB_", "OKO_"))
     }
     env.update(variables)
-    command = ["docker", "compose", "--env-file", str(empty_env)]
+    command = ["docker", "compose", "--env-file", str(env_file)]
     command.extend(["-f", str(ROOT / "compose.yaml")])
     command.extend(["-f", str(ROOT / "compose.heartbeat.yaml")])
     if mock:
@@ -44,6 +44,27 @@ def render(tmp_path, *, mock=False, **variables):
         text=True,
         timeout=30,
     )
+
+
+def test_tpu_profile_requires_a_secret_and_passes_it_only_to_sender(tmp_path):
+    template = (ROOT / "examples/oko.env.example").read_text(encoding="utf-8")
+    assert "\nOKO_MONITORING_EVENT_TOKEN=\n" in template
+    assert render(tmp_path, profile=template).returncode != 0
+
+    profile = template.replace("OKO_MONITORING_EVENT_TOKEN=\n", f"OKO_MONITORING_EVENT_TOKEN={OKO_TOKEN}\n")
+    result = render(tmp_path, profile=profile)
+    assert result.returncode == 0, result.stderr
+    services = json.loads(result.stdout)["services"]
+    sender = services.pop("sender")["environment"]
+    assert sender["MONITORING_EVENT_POST_URL"] == "https://oko.red.tpu.ru/api/v1/status/events"
+    assert sender["MONITORING_EVENT_TOKEN"] == OKO_TOKEN
+    assert "OKO_MONITORING_EVENT_TOKEN" not in sender
+    assert OKO_TOKEN not in json.dumps(services)
+
+    mock = render(tmp_path, mock=True, profile=profile, MONITORING_MOCK_EVENT_TOKEN=MOCK_TOKEN)
+    assert mock.returncode == 0, mock.stderr
+    assert OKO_TOKEN not in mock.stdout
+    assert "oko.red.tpu.ru" not in mock.stdout
 
 
 @pytest.mark.parametrize("timeout", [None, "12"])
