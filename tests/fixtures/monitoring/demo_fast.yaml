@@ -1,0 +1,25 @@
+# Только DEV: короткий период HTTP для показа и проверки смены версии (П7).
+resources:
+- id: portal-http
+  name: Учебный портал — HTTP
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 10
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+  required_text: Вход в портал
+  forbidden_text:
+  - Неполадки с базой данных Oracle
+- id: portal-tcp
+  name: Учебный портал — TCP
+  target: 127.0.0.1
+  check_type: TCP
+  port: 8085
+  expected_http_codes: []
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2

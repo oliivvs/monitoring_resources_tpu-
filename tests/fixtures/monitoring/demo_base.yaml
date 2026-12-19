@@ -1,0 +1,22 @@
+# Демо до Н2 и А1. Поддерживает сценарии по HTTP-коду.
+resources:
+- id: portal-http
+  name: Учебный портал — HTTP
+  target: http://127.0.0.1:8085/login
+  check_type: HTTP
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
+- id: portal-tcp
+  name: Учебный портал — TCP
+  target: 127.0.0.1
+  check_type: TCP
+  port: 8085
+  expected_http_codes: []
+  interval_seconds: 60
+  timeout_seconds: 5
+  heartbeat_interval_seconds: 60
+  down_after: 3
+  up_after: 2
