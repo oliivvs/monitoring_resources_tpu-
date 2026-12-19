@@ -56,6 +56,7 @@ case "$action" in
         if [[ $profile != load-off ]]; then
             services+=(prometheus grafana)
         fi
+        if [[ $profile == pilot ]]; then services+=(node-exporter); fi
         compose up -d --no-build --pull "$pull" "${services[@]}"
         if [[ $profile != load-off ]]; then
             python3 -m scripts.observability_config viewer "$profile"
@@ -75,7 +76,7 @@ case "$action" in
         esac ;;
     stop|start)
         case "${1:-}" in
-            prometheus|grafana) compose "$action" "$1" ;;
+            prometheus|grafana|node-exporter) compose "$action" "$1" ;;
             *) exit 2 ;;
         esac ;;
     check)

@@ -15,6 +15,7 @@ scrape_configs:
       credentials_file: /run/secrets/tpu_metrics_token
     file_sd_configs:
       - files: [/etc/prometheus/targets/api.json]
-  - job_name: node
-    file_sd_configs:
-      - files: [/etc/prometheus/targets/nodes.json]
+
+# Генератор создаёт job node с file_sd и, только при наличии источника, app.
+scrape_config_files:
+  - /etc/prometheus/targets/jobs.yml

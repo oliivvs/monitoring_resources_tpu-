@@ -27,6 +27,16 @@ services:
     restart: "no"
     stop_grace_period: 75s
 
+  # Только демонстрационный Linux-контейнер. Нет доступа к корню или PID хоста.
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    profiles: [demo]
+    read_only: true
+    cap_drop: [ALL]
+    command:
+      - --collector.filesystem.fs-types-exclude=^(proc|sysfs|tmpfs|devtmpfs)$
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v3.5.1
     command:
