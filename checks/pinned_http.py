@@ -50,6 +50,8 @@ class _ResponseStream(httpx.AsyncByteStream):
         try:
             async for chunk in self._stream:
                 yield chunk
+        except httpcore.TimeoutException as exc:
+            raise httpx.TimeoutException("Network read timed out") from exc
         except (httpcore.NetworkError, httpcore.ProtocolError, httpcore.ProxyError) as exc:
             raise httpx.RequestError("Network read failed") from exc
 

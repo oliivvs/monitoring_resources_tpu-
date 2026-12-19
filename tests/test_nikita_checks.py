@@ -77,6 +77,9 @@ async def test_http_status_codes_and_no_redirect(engine,status,expected):
         result=await probe(snapshot(engine),policy(port))
         assert result.success is expected
         assert result.http_status_code==status
+        assert 0 <= result.headers_ms <= result.response_time_ms
+        assert result.connect_ms is None
+        assert result.error_kind == (None if expected else "http_status")
         assert result.config_version_id>0
         assert len(requests)==1 and b"GET /health HTTP/1.1" in requests[0]
         assert result.response_time_ms>=0
@@ -141,6 +144,8 @@ async def test_tcp_refused_connection_is_network_failure(engine, monkeypatch):
     assert result.success is False
     assert result.http_status_code is None
     assert result.error_message == "Ошибка сети: ConnectionError"
+    assert result.error_kind == "connect"
+    assert result.connect_ms is None
 
 
 @pytest.mark.asyncio

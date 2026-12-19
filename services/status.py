@@ -204,6 +204,21 @@ def apply_check_result(
         },
     ).scalar_one()
 
+    if any(value is not None for value in (result.headers_ms, result.connect_ms, result.error_kind)):
+        # До А1 старый формат истории остаётся рабочим.
+        columns = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(check_results)")}
+        if {"headers_ms", "connect_ms", "error_kind"} <= columns:
+            conn.execute(text("""
+                UPDATE check_results
+                SET headers_ms=:headers, connect_ms=:connect, error_kind=:kind
+                WHERE id=:id
+            """), {
+                "headers": result.headers_ms,
+                "connect": result.connect_ms,
+                "kind": result.error_kind.value if result.error_kind is not None else None,
+                "id": check_id,
+            })
+
     # Обновляем текущее состояние и счётчики.
     conn.execute(
         text("""
