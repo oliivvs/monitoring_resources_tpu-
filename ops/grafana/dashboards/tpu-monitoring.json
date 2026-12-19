@@ -1,0 +1,817 @@
+{
+  "schemaVersion": 41,
+  "uid": "tpu-monitoring",
+  "title": "Работа мониторинга",
+  "tags": [
+    "ТПУ"
+  ],
+  "editable": false,
+  "timezone": "Asia/Tomsk",
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {
+    "time_options": [
+      "1h",
+      "6h",
+      "24h",
+      "7d",
+      "30d"
+    ]
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Обзор ресурсов",
+      "url": "/d/tpu-overview/tpu",
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "Карточка службы",
+      "url": "/d/tpu-service/tpu",
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "Серверы",
+      "url": "/d/tpu-hosts/tpu",
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "1 ч",
+      "url": "/d/tpu-monitoring/tpu?from=now-1h&to=now",
+      "includeVars": true,
+      "keepTime": false,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "6 ч",
+      "url": "/d/tpu-monitoring/tpu?from=now-6h&to=now",
+      "includeVars": true,
+      "keepTime": false,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "Сутки",
+      "url": "/d/tpu-monitoring/tpu?from=now-24h&to=now",
+      "includeVars": true,
+      "keepTime": false,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "7 дней",
+      "url": "/d/tpu-monitoring/tpu?from=now-7d&to=now",
+      "includeVars": true,
+      "keepTime": false,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "30 дней",
+      "url": "/d/tpu-monitoring/tpu?from=now-30d&to=now",
+      "includeVars": true,
+      "keepTime": false,
+      "targetBlank": false
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "env",
+        "label": "Окружение",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "tpu-prom"
+        },
+        "query": "label_values(up{job=\"tpu-api\"}, env)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false,
+        "allValue": null,
+        "current": {}
+      },
+      {
+        "name": "service_id",
+        "label": "Группа",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "tpu-prom"
+        },
+        "query": "label_values(tpu_service_resource_info{env=\"$env\"}, service_id)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "resource_id",
+        "label": "Ресурс",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "tpu-prom"
+        },
+        "query": "label_values(tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\"}, resource_id)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "host_id",
+        "label": "Узел",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "tpu-prom"
+        },
+        "query": "query_result(group by(host_id) (tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}))",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "regex": "/host_id=\"([^\"]+)\"/"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Сборщик метрик",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "—",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Нет свежих данных",
+                  "color": "orange",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Снимок готов",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "(tpu_snapshot_success{env=\"$env\",job=\"tpu-api\"} and on(env) ((up{env=\"$env\",job=\"tpu-api\"} == 1 and time() - timestamp(up{env=\"$env\",job=\"tpu-api\"}) <= 60) and on(env) tpu_snapshot_success{env=\"$env\",job=\"tpu-api\"} == 1 and on(env) time() - tpu_snapshot_timestamp_seconds{env=\"$env\",job=\"tpu-api\"} <= 90)) or on() vector(0)",
+          "legendFormat": "API",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 6,
+        "h": 5,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1
+    },
+    {
+      "type": "stat",
+      "title": "Возраст снимка",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "—",
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "time() - tpu_snapshot_timestamp_seconds{env=\"$env\",job=\"tpu-api\"}",
+          "legendFormat": "Последний успешный",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 6,
+        "h": 5,
+        "x": 6,
+        "y": 0
+      },
+      "id": 2
+    },
+    {
+      "type": "stat",
+      "title": "Просроченные ресурсы",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "sum(((((tpu_resource_active{env=\"$env\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"} == 0) + 5 or ((time() - (tpu_last_check_timestamp_seconds{env=\"$env\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"} or tpu_config_since_seconds{env=\"$env\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"})) > 300 and tpu_resource_active{env=\"$env\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"} == 1) * 0 + 1 or (tpu_resource_active{env=\"$env\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"} unless tpu_last_check_timestamp_seconds{env=\"$env\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) * 0 + 2 or sum without(status) (tpu_resource_status{env=\"$env\",resource_id=~`${resource_id:regex}`,resource_id!=\"\",status=\"UP\"} * 4 or tpu_resource_status{env=\"$env\",resource_id=~`${resource_id:regex}`,resource_id!=\"\",status=\"UNKNOWN\"} * 3 or tpu_resource_status{env=\"$env\",resource_id=~`${resource_id:regex}`,resource_id!=\"\",status=\"DOWN\"} * 0))) and on(env,resource_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"} and on(env) ((up{env=\"$env\",job=\"tpu-api\"} == 1 and time() - timestamp(up{env=\"$env\",job=\"tpu-api\"}) <= 60) and on(env) tpu_snapshot_success{env=\"$env\",job=\"tpu-api\"} == 1 and on(env) time() - tpu_snapshot_timestamp_seconds{env=\"$env\",job=\"tpu-api\"} <= 90)) == bool 1)",
+          "legendFormat": "Более 5 минут",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 6,
+        "h": 5,
+        "x": 12,
+        "y": 0
+      },
+      "id": 3
+    },
+    {
+      "type": "stat",
+      "title": "Старейшее событие в очереди",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "—",
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "tpu_outbox_oldest_pending_seconds{env=\"$env\",job=\"tpu-api\"} and on(env) ((up{env=\"$env\",job=\"tpu-api\"} == 1 and time() - timestamp(up{env=\"$env\",job=\"tpu-api\"}) <= 60) and on(env) tpu_snapshot_success{env=\"$env\",job=\"tpu-api\"} == 1 and on(env) time() - tpu_snapshot_timestamp_seconds{env=\"$env\",job=\"tpu-api\"} <= 90)",
+          "legendFormat": "PENDING",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 6,
+        "h": 5,
+        "x": 18,
+        "y": 0
+      },
+      "id": 4
+    },
+    {
+      "type": "table",
+      "title": "Активные предупреждения Prometheus",
+      "description": "Список по всему окружению. Остальные фильтры не скрывают системные предупреждения.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "—",
+          "mappings": []
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "severity"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Уровень"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "critical": {
+                        "text": "Критический",
+                        "color": "red",
+                        "index": 0
+                      },
+                      "warning": {
+                        "text": "Внимание",
+                        "color": "orange",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "alertname"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Правило"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "target_job"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Задание"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "service_id"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Группа"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "resource_id"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Ресурс"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "host_id"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Сервер"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "mountpoint"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Раздел"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "component"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Компонент"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "sortBy": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "ALERTS{env=\"$env\",alertstate=\"firing\"}",
+          "legendFormat": "{{alertname}}",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "interval": "30s",
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "severity",
+                "alertname",
+                "target_job",
+                "service_id",
+                "resource_id",
+                "host_id",
+                "mountpoint",
+                "component"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "severity": 0,
+              "alertname": 1,
+              "target_job": 2,
+              "service_id": 3,
+              "resource_id": 4,
+              "host_id": 5,
+              "mountpoint": 6,
+              "component": 7
+            }
+          }
+        }
+      ],
+      "gridPos": {
+        "w": 24,
+        "h": 8,
+        "x": 0,
+        "y": 5
+      },
+      "id": 5
+    },
+    {
+      "type": "timeseries",
+      "title": "Доступность целей",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "—",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Нет связи",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Доступна",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "custom": {
+            "spanNulls": false,
+            "lineWidth": 2,
+            "fillOpacity": 7
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "up{env=\"$env\",job=~\"tpu-api|node|app\"} and time() - timestamp(up{env=\"$env\",job=~\"tpu-api|node|app\"}) <= 60",
+          "legendFormat": "{{job}} {{host_id}} {{service_id}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 13
+      },
+      "id": 6
+    },
+    {
+      "type": "timeseries",
+      "title": "Время чтения SQLite",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "—",
+          "mappings": [],
+          "custom": {
+            "spanNulls": false,
+            "lineWidth": 2,
+            "fillOpacity": 7
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "tpu_snapshot_read_seconds{env=\"$env\",job=\"tpu-api\"}",
+          "legendFormat": "{{job}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 13
+      },
+      "id": 7
+    },
+    {
+      "type": "timeseries",
+      "title": "События в очереди",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "mappings": [],
+          "custom": {
+            "spanNulls": false,
+            "lineWidth": 2,
+            "fillOpacity": 7
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "tpu_outbox_events{env=\"$env\",job=\"tpu-api\",delivery_status=~\"FAILED|PENDING\"} and on(env) ((up{env=\"$env\",job=\"tpu-api\"} == 1 and time() - timestamp(up{env=\"$env\",job=\"tpu-api\"}) <= 60) and on(env) tpu_snapshot_success{env=\"$env\",job=\"tpu-api\"} == 1 and on(env) time() - tpu_snapshot_timestamp_seconds{env=\"$env\",job=\"tpu-api\"} <= 90)",
+          "legendFormat": "{{delivery_status}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 12,
+        "h": 7,
+        "x": 0,
+        "y": 21
+      },
+      "id": 8
+    },
+    {
+      "type": "timeseries",
+      "title": "Ожидание доставки старейшего события",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "—",
+          "mappings": [],
+          "custom": {
+            "spanNulls": false,
+            "lineWidth": 2,
+            "fillOpacity": 7
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "tpu_outbox_oldest_pending_seconds{env=\"$env\",job=\"tpu-api\"} and on(env) ((up{env=\"$env\",job=\"tpu-api\"} == 1 and time() - timestamp(up{env=\"$env\",job=\"tpu-api\"}) <= 60) and on(env) tpu_snapshot_success{env=\"$env\",job=\"tpu-api\"} == 1 and on(env) time() - tpu_snapshot_timestamp_seconds{env=\"$env\",job=\"tpu-api\"} <= 90)",
+          "legendFormat": "PENDING",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 12,
+        "h": 7,
+        "x": 12,
+        "y": 21
+      },
+      "id": 9
+    }
+  ]
+}

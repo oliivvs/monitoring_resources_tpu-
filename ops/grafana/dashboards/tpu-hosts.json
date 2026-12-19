@@ -1,0 +1,914 @@
+{
+  "schemaVersion": 41,
+  "uid": "tpu-hosts",
+  "title": "Серверы",
+  "tags": [
+    "ТПУ"
+  ],
+  "editable": false,
+  "timezone": "Asia/Tomsk",
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {
+    "time_options": [
+      "1h",
+      "6h",
+      "24h",
+      "7d",
+      "30d"
+    ]
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Обзор ресурсов",
+      "url": "/d/tpu-overview/tpu",
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "Карточка службы",
+      "url": "/d/tpu-service/tpu",
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "Работа мониторинга",
+      "url": "/d/tpu-monitoring/tpu",
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "1 ч",
+      "url": "/d/tpu-hosts/tpu?from=now-1h&to=now",
+      "includeVars": true,
+      "keepTime": false,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "6 ч",
+      "url": "/d/tpu-hosts/tpu?from=now-6h&to=now",
+      "includeVars": true,
+      "keepTime": false,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "Сутки",
+      "url": "/d/tpu-hosts/tpu?from=now-24h&to=now",
+      "includeVars": true,
+      "keepTime": false,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "7 дней",
+      "url": "/d/tpu-hosts/tpu?from=now-7d&to=now",
+      "includeVars": true,
+      "keepTime": false,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "30 дней",
+      "url": "/d/tpu-hosts/tpu?from=now-30d&to=now",
+      "includeVars": true,
+      "keepTime": false,
+      "targetBlank": false
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "env",
+        "label": "Окружение",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "tpu-prom"
+        },
+        "query": "label_values(up{job=\"tpu-api\"}, env)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false,
+        "allValue": null,
+        "current": {}
+      },
+      {
+        "name": "service_id",
+        "label": "Группа",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "tpu-prom"
+        },
+        "query": "label_values(tpu_service_resource_info{env=\"$env\"}, service_id)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "resource_id",
+        "label": "Ресурс",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "tpu-prom"
+        },
+        "query": "label_values(tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\"}, resource_id)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "host_id",
+        "label": "Узел",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "tpu-prom"
+        },
+        "query": "query_result(group by(host_id) (tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}))",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "regex": "/host_id=\"([^\"]+)\"/"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Узлы выбранных служб",
+      "description": "Список узлов определяется группой и выбранными ресурсами. Общий сервер учитывается один раз. Разрыв на графике означает отсутствие измерений.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "У группы нет связанных узлов в выборке",
+                  "color": "dark-gray",
+                  "index": 0
+                },
+                "-1": {
+                  "text": "Снимок API недоступен",
+                  "color": "orange",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "((count(group by(env,host_id) ((tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) and on(env,host_id) tpu_service_host_info{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\"})) or vector(0)) and on() ((up{env=\"$env\",job=\"tpu-api\"} == 1 and time() - timestamp(up{env=\"$env\",job=\"tpu-api\"}) <= 60) and on(env) tpu_snapshot_success{env=\"$env\",job=\"tpu-api\"} == 1 and on(env) time() - tpu_snapshot_timestamp_seconds{env=\"$env\",job=\"tpu-api\"} <= 90)) or vector(-1)",
+          "legendFormat": "Узлов",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 12,
+        "h": 4,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1
+    },
+    {
+      "type": "stat",
+      "title": "Состояние экспортёра",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "—",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Нет телеметрии",
+                  "color": "orange",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Доступен",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "(up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} and time() - timestamp(up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) <= 60 and on(env,host_id) (group by(env,host_id) ((tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) and on(env,host_id) tpu_service_host_info{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\"}))) or on(env,host_id) (0 * (group by(env,host_id) ((tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) and on(env,host_id) tpu_service_host_info{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\"})))",
+          "legendFormat": "{{host_id}}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 12,
+        "h": 4,
+        "x": 12,
+        "y": 0
+      },
+      "id": 2
+    },
+    {
+      "type": "timeseries",
+      "title": "Загрузка процессора",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "—",
+          "mappings": [],
+          "custom": {
+            "spanNulls": false,
+            "lineWidth": 2,
+            "fillOpacity": 7
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "((100 * (1 - avg by(env,host_id) (rate(node_cpu_seconds_total{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\",mode=\"idle\"}[5m])))) and on(env,host_id) (tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) and on(env,host_id) (up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} == 1 and time() - timestamp(up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) <= 60))",
+          "legendFormat": "{{host_id}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 4
+      },
+      "id": 3
+    },
+    {
+      "type": "timeseries",
+      "title": "Процессорное время за 5 минут",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "—",
+          "mappings": [],
+          "custom": {
+            "spanNulls": false,
+            "lineWidth": 2,
+            "fillOpacity": 7
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "((sum by(env,host_id) (increase(node_cpu_seconds_total{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\",mode=\"user\"}[5m]))) and on(env,host_id) (tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) and on(env,host_id) (up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} == 1 and time() - timestamp(up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) <= 60))",
+          "legendFormat": "{{host_id}} · пользователь",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "((sum by(env,host_id) (increase(node_cpu_seconds_total{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\",mode=\"system\"}[5m]))) and on(env,host_id) (tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) and on(env,host_id) (up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} == 1 and time() - timestamp(up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) <= 60))",
+          "legendFormat": "{{host_id}} · ядро",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 4
+      },
+      "id": 4
+    },
+    {
+      "type": "timeseries",
+      "title": "Средняя нагрузка",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "mappings": [],
+          "custom": {
+            "spanNulls": false,
+            "lineWidth": 2,
+            "fillOpacity": 7
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "((node_load1{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) and on(env,host_id) (tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) and on(env,host_id) (up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} == 1 and time() - timestamp(up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) <= 60))",
+          "legendFormat": "{{host_id}} · 1 мин",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "((node_load5{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) and on(env,host_id) (tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) and on(env,host_id) (up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} == 1 and time() - timestamp(up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) <= 60))",
+          "legendFormat": "{{host_id}} · 5 мин",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "((node_load15{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) and on(env,host_id) (tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) and on(env,host_id) (up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} == 1 and time() - timestamp(up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) <= 60))",
+          "legendFormat": "{{host_id}} · 15 мин",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 12
+      },
+      "id": 5
+    },
+    {
+      "type": "timeseries",
+      "title": "Нагрузка на ядро за 5 минут",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "—",
+          "mappings": [],
+          "custom": {
+            "spanNulls": false,
+            "lineWidth": 2,
+            "fillOpacity": 7
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "((node_load5{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} / on(env,host_id) count by(env,host_id) (node_cpu_seconds_total{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\",mode=\"idle\"})) and on(env,host_id) (tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) and on(env,host_id) (up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} == 1 and time() - timestamp(up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) <= 60))",
+          "legendFormat": "{{host_id}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 12
+      },
+      "id": 6
+    },
+    {
+      "type": "timeseries",
+      "title": "Оперативная память",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "noValue": "—",
+          "mappings": [],
+          "custom": {
+            "spanNulls": false,
+            "lineWidth": 2,
+            "fillOpacity": 7
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "((node_memory_MemTotal_bytes{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} - node_memory_MemAvailable_bytes{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) and on(env,host_id) (tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) and on(env,host_id) (up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} == 1 and time() - timestamp(up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) <= 60))",
+          "legendFormat": "{{host_id}} · занято",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "((node_memory_MemAvailable_bytes{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) and on(env,host_id) (tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) and on(env,host_id) (up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} == 1 and time() - timestamp(up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) <= 60))",
+          "legendFormat": "{{host_id}} · доступно",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 20
+      },
+      "id": 7
+    },
+    {
+      "type": "timeseries",
+      "title": "Занятая память",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "—",
+          "mappings": [],
+          "custom": {
+            "spanNulls": false,
+            "lineWidth": 2,
+            "fillOpacity": 7
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "((100 * (node_memory_MemTotal_bytes{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} - node_memory_MemAvailable_bytes{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) / (node_memory_MemTotal_bytes{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} > 0)) and on(env,host_id) (tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) and on(env,host_id) (up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} == 1 and time() - timestamp(up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) <= 60))",
+          "legendFormat": "{{host_id}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 20
+      },
+      "id": 8
+    },
+    {
+      "type": "timeseries",
+      "title": "Свободное место",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "noValue": "—",
+          "mappings": [],
+          "custom": {
+            "spanNulls": false,
+            "lineWidth": 2,
+            "fillOpacity": 7
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "((node_filesystem_avail_bytes{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\",mountpoint!=\"\"}) and on(env,host_id) (tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) and on(env,host_id) (up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} == 1 and time() - timestamp(up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) <= 60))",
+          "legendFormat": "{{host_id}} · {{mountpoint}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 28
+      },
+      "id": 9
+    },
+    {
+      "type": "timeseries",
+      "title": "Доля свободного места",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "—",
+          "mappings": [],
+          "custom": {
+            "spanNulls": false,
+            "lineWidth": 2,
+            "fillOpacity": 7
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "((100 * node_filesystem_avail_bytes{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\",mountpoint!=\"\"} / (node_filesystem_size_bytes{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\",mountpoint!=\"\"} > 0)) and on(env,host_id) (tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) and on(env,host_id) (up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} == 1 and time() - timestamp(up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) <= 60))",
+          "legendFormat": "{{host_id}} · {{mountpoint}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 28
+      },
+      "id": 10
+    },
+    {
+      "type": "timeseries",
+      "title": "Дисковый ввод и вывод",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "noValue": "—",
+          "mappings": [],
+          "custom": {
+            "spanNulls": false,
+            "lineWidth": 2,
+            "fillOpacity": 7
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "((rate(node_disk_read_bytes_total{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\",device!=\"\"}[5m])) and on(env,host_id) (tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) and on(env,host_id) (up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} == 1 and time() - timestamp(up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) <= 60))",
+          "legendFormat": "{{host_id}} · {{device}} · чтение",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "((rate(node_disk_written_bytes_total{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\",device!=\"\"}[5m])) and on(env,host_id) (tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) and on(env,host_id) (up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} == 1 and time() - timestamp(up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) <= 60))",
+          "legendFormat": "{{host_id}} · {{device}} · запись",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 0,
+        "y": 36
+      },
+      "id": 11
+    },
+    {
+      "type": "timeseries",
+      "title": "Сетевой трафик",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "tpu-prom"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "noValue": "—",
+          "mappings": [],
+          "custom": {
+            "spanNulls": false,
+            "lineWidth": 2,
+            "fillOpacity": 7
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "((rate(node_network_receive_bytes_total{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\",device!=\"lo\"}[5m])) and on(env,host_id) (tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) and on(env,host_id) (up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} == 1 and time() - timestamp(up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) <= 60))",
+          "legendFormat": "{{host_id}} · {{device}} · приём",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tpu-prom"
+          },
+          "expr": "((rate(node_network_transmit_bytes_total{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\",device!=\"lo\"}[5m])) and on(env,host_id) (tpu_service_host_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",host_id!=\"\"} and on(env,service_id) tpu_service_resource_info{env=\"$env\",service_id=~`${service_id:regex}`,service_id!=\"\",resource_id=~`${resource_id:regex}`,resource_id!=\"\"}) and on(env,host_id) (up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"} == 1 and time() - timestamp(up{env=\"$env\",host_id=~`${host_id:regex}`,host_id!=\"\",job=\"node\"}) <= 60))",
+          "legendFormat": "{{host_id}} · {{device}} · передача",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "interval": "30s",
+      "gridPos": {
+        "w": 12,
+        "h": 8,
+        "x": 12,
+        "y": 36
+      },
+      "id": 12
+    }
+  ]
+}
