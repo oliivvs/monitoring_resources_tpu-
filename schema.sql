@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS resource_config_versions (
     heartbeat_interval_seconds INTEGER NOT NULL DEFAULT 300 CHECK (heartbeat_interval_seconds >= 1),
     effective_at TEXT NOT NULL,
     retired_at TEXT,
+    required_text TEXT,
+    forbidden_text_json TEXT CHECK (forbidden_text_json IS NULL OR
+        (json_valid(forbidden_text_json) AND json_type(forbidden_text_json) = 'array')),
     UNIQUE(resource_id, version_number),
     UNIQUE(id, resource_id),
     CHECK (check_type <> 'TCP' OR port BETWEEN 1 AND 65535),
@@ -68,6 +71,10 @@ CREATE TABLE IF NOT EXISTS check_results (
     http_status_code INTEGER CHECK (http_status_code BETWEEN 100 AND 599),
     error_message TEXT,
     resulting_status TEXT NOT NULL CHECK (resulting_status IN ('UP','DOWN','UNKNOWN')),
+    headers_ms REAL CHECK (headers_ms IS NULL OR (typeof(headers_ms) = 'real' AND headers_ms >= 0)),
+    connect_ms REAL CHECK (connect_ms IS NULL OR (typeof(connect_ms) = 'real' AND connect_ms >= 0)),
+    error_kind TEXT CHECK (error_kind IS NULL OR (success = 0 AND error_kind IN
+        ('dns','connect','tls','timeout','http_status','content','body_format','network','other'))),
     FOREIGN KEY (config_version_id, resource_id)
       REFERENCES resource_config_versions(id, resource_id) ON DELETE RESTRICT,
     UNIQUE (resource_id, config_version_id, checked_at),
