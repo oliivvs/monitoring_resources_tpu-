@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Мониторинг ресурсов ТПУ — результаты</title>
+<style>
+:root{color-scheme:light;--text:#161b18;--muted:#49564e;--green:#147438;--blue:#485752;--red:#a82431;--line:#d7e1d9;--bg:#f3f6f3}*{box-sizing:border-box}body{margin:0;color:var(--text);background:var(--bg);font:16px/1.53 system-ui,sans-serif}a{color:var(--green)}a:focus-visible,canvas:focus-visible,summary:focus-visible{outline:2px solid #147438;outline-offset:3px}.wrap{max-width:1080px;padding-inline:24px;margin:auto}header{padding:42px 0 32px;background:#161b18;color:#fff}h1{font-size:clamp(34px,6vw,57px);line-height:1.04;letter-spacing:-.05em;max-width:850px;margin:.16em 0 .30em}header p{max-width:640px;margin:0;color:#e0e8e1}nav{background:#ffffff;border-block:1px solid var(--line);padding:10px 0}nav .wrap{display:flex;flex-wrap:wrap;gap:8px 18px}nav a{font-size:14px;font-weight:650;text-underline-offset:3px}main{padding-top:27px;padding-bottom:38px}h2{font-size:clamp(26px,4vw,36px);line-height:1.1;letter-spacing:-.035em;margin:28px 0 8px}h3{margin:0;font-size:21px;line-height:1.18}p{margin:6px 0 14px}.eyebrow{font-size:13px;font-weight:700;letter-spacing:.07em;color:#28be46}.desc,.sub,.note,figcaption{color:var(--muted);font-size:14px}.desc{max-width:750px}.service{background:#fff;margin:12px 0 18px;padding:20px;border:1px solid var(--line);border-radius:14px;min-width:0}.service.priority{border-top:4px solid #28be46}.service p.sub{margin:6px 0 12px}.stats{display:flex;gap:9px 24px;flex-wrap:wrap;border-block:1px solid var(--line);padding:9px 0;margin:12px 0;color:var(--muted);font-size:13px}.stats b{display:block;color:var(--text);font-size:17px;font-variant-numeric:tabular-nums}.good{color:var(--green)!important}.bad{color:var(--red)!important}.legend{display:flex;flex-wrap:wrap;gap:5px 16px;font-size:13px;color:var(--muted);margin:8px 0 0}.legend span::before{content:'';display:inline-block;width:10px;height:10px;background:var(--sw);border-radius:50%;margin-right:5px}.legend .diamond::before{border-radius:1px;transform:rotate(45deg);width:8px;height:8px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.grid article{margin:0}figure{margin:0}canvas{display:block;width:100%;height:220px;touch-action:pan-y}canvas.incident{height:168px}.readout{min-height:44px;background:#eef7ef;color:#234632;border-radius:6px;padding:8px 10px;margin:2px 0 8px;font-size:13px;overflow-wrap:anywhere}figcaption{margin:7px 0}details{margin-top:12px;font-size:14px}summary{cursor:pointer;font-weight:650;color:var(--green)}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}th{background:#eef7ef}td:first-child{white-space:nowrap}ol{padding-left:22px}li{margin:6px 0}@media(max-width:680px){.wrap{padding-inline:14px}header{padding:29px 0 19px}.grid{grid-template-columns:1fr}.service{padding:12px}.stats{gap:7px 15px}.stats b{font-size:15px}canvas{height:184px}canvas.incident{height:158px}nav .wrap{column-gap:13px}nav a{font-size:13px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}@media print{nav,details{display:none}.service{break-inside:avoid}header{background:#fff;color:#000}header p,.eyebrow{color:#333}}
+
+:root{--accent:#28be46}
+header{border-bottom:4px solid var(--accent)}
+nav{position:sticky;top:0;z-index:5;box-shadow:0 2px 6px #15271a12;padding:0;border-bottom:1px solid var(--line);border-top:0}
+nav .wrap{gap:7px;display:grid;grid-template-columns:repeat(3,max-content);padding-block:7px}
+nav a{display:flex;align-items:center;justify-content:center;text-align:center;padding:7px 13px;border-radius:6px;min-height:44px;text-decoration:none;color:var(--text);line-height:1.15}
+nav a:hover{background:#edf5ee}nav a[aria-current=location]{background:#e2f5e6;color:#105127;box-shadow:inset 0 -3px var(--accent)}
+#lk,#other,#demo{scroll-margin-top:76px}
+.period-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:11px 0 4px;padding-block:5px}
+.period-label{color:var(--muted);font-size:13px;font-weight:650;margin-right:3px}
+.period-bar button{cursor:pointer;border:1px solid var(--line);border-radius:7px;padding:5px 9px;background:white;color:var(--text);font:600 13px system-ui;min-height:36px}
+.period-bar button:hover{border-color:var(--green)}
+.period-bar button[aria-pressed=true]{border-color:#28be46;background:#dff3e3;color:#104b25}
+.period-bar button:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+canvas[hidden]{display:none}
+@media(max-width:680px){nav .wrap{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}nav a{padding:5px 3px}#lk,#other,#demo{scroll-margin-top:70px}}
+</style></head>
+<body><header><div class="wrap"><div class="eyebrow">ДЕМОНСТРАЦИЯ ПРОЕКТА</div><h1>Мониторинг ресурсов ТПУ</h1><p>Проверки четырёх сервисов ТПУ и два управляемых сценария, на которых видно, как мониторинг обнаруживает сбой и замедление.</p></div></header>
+<nav aria-label="Разделы"><div class="wrap"><a href="#lk">Личный кабинет</a><a href="#other">Другие сервисы</a><a href="#demo">Учебные сценарии</a></div></nav>
+<main class="wrap">
+<section id="real"><h2>Проверки сервисов ТПУ</h2><p class="desc" id="stamp"></p><div id="primary"></div><div class="grid" id="other"></div></section>
+<section id="demo"><h2>Что воспроизвели на стенде</h2><p class="desc">Два сценария учебного портала. Время на графиках указано по Томску.</p><div class="grid" id="democharts"></div></section>
+</main>
+<script id="data" type="application/json">{"captured":"2026-12-21T17:06:28.821652Z","series":{"tpu-lk":[["2026-12-21T16:36:45.244314Z",true,"UP",239.058,200,null,237.033],["2026-12-21T16:37:31.683179Z",true,"UP",551.094,200,null,549.565],["2026-12-21T16:38:17.680544Z",true,"UP",426.138,200,null,424.847],["2026-12-21T16:39:03.860691Z",true,"UP",477.028,200,null,475.444],["2026-12-21T16:39:49.700112Z",true,"UP",198.559,200,null,197.115],["2026-12-21T16:40:35.804957Z",true,"UP",175.899,200,null,173.814],["2026-12-21T16:41:21.957368Z",true,"UP",202.552,200,null,200.225],["2026-12-21T16:42:08.152245Z",true,"UP",272.987,200,null,271.501],["2026-12-21T16:42:54.190241Z",true,"UP",181.667,200,null,180.241],["2026-12-21T16:43:40.360705Z",true,"UP",206.068,200,null,203.788],["2026-12-21T16:44:26.644355Z",true,"UP",361.279,200,null,359.946],["2026-12-21T16:45:12.614731Z",true,"UP",204.285,200,null,202.267],["2026-12-21T16:45:59.011611Z",true,"UP",454.469,200,null,452.595],["2026-12-21T16:46:45.140960Z",true,"UP",415.899,200,null,414.538],["2026-12-21T16:47:31.366472Z",true,"UP",508.052,200,null,506.242],["2026-12-21T16:48:17.417154Z",true,"UP",433.577,200,null,432.216],["2026-12-21T16:49:03.582088Z",true,"UP",474.318,200,null,472.481],["2026-12-21T16:49:49.797236Z",true,"UP",560.048,200,null,557.888],["2026-12-21T16:50:35.931207Z",true,"UP",562.033,200,null,560.755],["2026-12-21T16:51:22.893021Z",true,"UP",1388.461,200,null,1387.763],["2026-12-21T16:52:09.274150Z",true,"UP",630.493,200,null,628.817],["2026-12-21T16:52:56.317365Z",true,"UP",1540.883,200,null,1538.881],["2026-12-21T16:53:42.443707Z",true,"UP",539.774,200,null,538.303],["2026-12-21T16:54:28.506846Z",true,"UP",473.731,200,null,471.691],["2026-12-21T16:55:14.777504Z",true,"UP",620.86,200,null,619.304],["2026-12-21T16:56:00.854561Z",true,"UP",563.652,200,null,561.573],["2026-12-21T16:56:46.885813Z",true,"UP",469.394,200,null,467.77],["2026-12-21T16:57:33.515805Z",true,"UP",972.576,200,null,970.796],["2026-12-21T16:58:19.536652Z",true,"UP",858.065,200,null,855.892],["2026-12-21T16:59:05.327837Z",true,"UP",523.859,200,null,522.367],["2026-12-21T16:59:51.459911Z",true,"UP",536.548,200,null,535.102],["2026-12-21T17:00:37.667711Z",true,"UP",607.037,200,null,605.791],["2026-12-21T17:01:24.278191Z",true,"UP",1099.448,200,null,1097.563],["2026-12-21T17:02:10.753265Z",true,"UP",446.632,200,null,444.389],["2026-12-21T17:02:56.867655Z",true,"UP",432.633,200,null,430.857],["2026-12-21T17:03:43.007135Z",true,"UP",441.951,200,null,440.17],["2026-12-21T17:04:28.890664Z",true,"UP",191.073,200,null,187.163],["2026-12-21T17:05:15.336718Z",true,"UP",512.702,200,null,511.412],["2026-12-21T17:06:01.575741Z",true,"UP",626.402,200,null,624.389]],"tpu-schedule":[["2026-12-21T16:37:28.696031Z",true,"UP",568.228,200,null,566.598],["2026-12-21T16:38:29.986075Z",true,"UP",692.234,200,null,690.979],["2026-12-21T16:39:32.327026Z",true,"UP",1865.379,200,null,1864.038],["2026-12-21T16:40:32.826317Z",true,"UP",205.241,200,null,204.134],["2026-12-21T16:41:33.992837Z",true,"UP",202.774,200,null,201.759],["2026-12-21T16:42:35.166070Z",true,"UP",208.515,200,null,207.435],["2026-12-21T16:43:36.353108Z",true,"UP",210.026,200,null,208.962],["2026-12-21T16:44:37.728267Z",true,"UP",411.088,200,null,409.96],["2026-12-21T16:45:38.956822Z",true,"UP",453.979,200,null,452.829],["2026-12-21T16:46:40.135371Z",true,"UP",418.702,200,null,417.366],["2026-12-21T16:47:41.335991Z",true,"UP",447.838,200,null,446.666],["2026-12-21T16:48:42.597537Z",true,"UP",542.841,200,null,541.304],["2026-12-21T16:49:44.783004Z",true,"UP",1565.77,200,null,1564.491],["2026-12-21T16:50:46.885730Z",true,"UP",1485.384,200,null,1483.843],["2026-12-21T16:51:48.157741Z",true,"UP",578.529,200,null,577.301],["2026-12-21T16:52:49.257782Z",true,"UP",501.464,200,null,500.213],["2026-12-21T16:53:50.403022Z",true,"UP",475.776,200,null,474.603],["2026-12-21T16:54:51.664323Z",true,"UP",570.796,200,null,570.086],["2026-12-21T16:55:52.979059Z",true,"UP",710.908,200,null,709.237],["2026-12-21T16:56:55.598232Z",true,"UP",2160.332,200,null,2159.23],["2026-12-21T16:57:57.147664Z",true,"UP",532.217,200,null,531.206],["2026-12-21T16:58:58.753896Z",true,"UP",967.472,200,null,966.448],["2026-12-21T17:00:03.170565Z",true,"UP",4224.594,200,null,4223.123],["2026-12-21T17:01:05.649633Z",true,"UP",1518.937,200,null,1517.67],["2026-12-21T17:02:08.039050Z",true,"UP",1745.053,200,null,1743.863],["2026-12-21T17:03:08.892989Z",true,"UP",422.073,200,null,420.694],["2026-12-21T17:04:11.224949Z",true,"UP",1582.389,200,null,1581.007],["2026-12-21T17:05:12.205367Z",true,"UP",390.033,200,null,388.701],["2026-12-21T17:06:13.426999Z",true,"UP",447.057,200,null,446.134]],"tpu-sogo":[["2026-12-21T16:37:28.723524Z",true,"UP",594.11,200,null,593.039],["2026-12-21T16:38:29.759137Z",true,"UP",467.226,200,null,466.187],["2026-12-21T16:39:30.923308Z",true,"UP",466.031,200,null,465.043],["2026-12-21T16:40:32.072203Z",true,"UP",453.608,200,null,452.397],["2026-12-21T16:41:33.263843Z",true,"UP",475.22,200,null,474.381],["2026-12-21T16:42:34.238371Z",true,"UP",283.308,200,null,282.455],["2026-12-21T16:43:35.329913Z",true,"UP",190.257,200,null,188.915],["2026-12-21T16:44:36.554413Z",true,"UP",242.741,200,null,241.876],["2026-12-21T16:45:37.689795Z",true,"UP",196.644,200,null,195.206],["2026-12-21T16:46:39.207490Z",true,"UP",496.839,200,null,495.734],["2026-12-21T16:47:40.366046Z",true,"UP",481.262,200,null,480.371],["2026-12-21T16:48:41.641949Z",true,"UP",593.685,200,null,592.3],["2026-12-21T16:49:42.704756Z",true,"UP",491.689,200,null,490.671],["2026-12-21T16:50:43.817450Z",true,"UP",425.727,200,null,424.789],["2026-12-21T16:51:45.648096Z",true,"UP",1078.121,200,null,1077.086],["2026-12-21T16:52:47.332136Z",true,"UP",581.91,200,null,580.53],["2026-12-21T16:53:48.390509Z",true,"UP",468.617,200,null,467.519],["2026-12-21T16:54:50.538279Z",true,"UP",1450.137,200,null,1449.273],["2026-12-21T16:55:52.659878Z",true,"UP",1396.426,200,null,1394.231],["2026-12-21T16:56:53.895921Z",true,"UP",455.338,200,null,454.099],["2026-12-21T16:57:55.547042Z",true,"UP",935.726,200,null,934.512],["2026-12-21T16:58:56.205462Z",true,"UP",423.433,200,null,422.294],["2026-12-21T17:00:01.124776Z",true,"UP",4185.541,200,null,4184.327],["2026-12-21T17:01:03.058827Z",true,"UP",933.581,200,null,932.452],["2026-12-21T17:02:03.886945Z",true,"UP",601.975,200,null,600.794],["2026-12-21T17:03:05.240033Z",true,"UP",782.067,200,null,780.735],["2026-12-21T17:04:07.437553Z",true,"UP",1808.306,200,null,1807.416],["2026-12-21T17:05:08.307094Z",true,"UP",501.455,200,null,500.396],["2026-12-21T17:06:09.545258Z",true,"UP",574.784,200,null,573.772]],"tpu-lms":[["2026-12-21T16:37:28.885320Z",true,"UP",759.188,200,null,757.686],["2026-12-21T16:38:30.079789Z",true,"UP",785.774,200,null,784.51],["2026-12-21T16:39:31.421864Z",true,"UP",963.129,200,null,961.772],["2026-12-21T16:40:32.092263Z",true,"UP",473.835,200,null,472.551],["2026-12-21T16:41:33.233868Z",true,"UP",447.084,200,null,445.713],["2026-12-21T16:42:35.626532Z",true,"UP",1672.139,200,null,1670.632],["2026-12-21T16:43:36.952711Z",true,"UP",809.495,200,null,808.016],["2026-12-21T16:44:37.951738Z",true,"UP",634.725,200,null,633.193],["2026-12-21T16:45:38.967031Z",true,"UP",465.785,200,null,463.737],["2026-12-21T16:46:40.425443Z",true,"UP",709.364,200,null,707.965],["2026-12-21T16:47:41.537314Z",true,"UP",649.976,200,null,648.639],["2026-12-21T16:48:42.777467Z",true,"UP",723.71,200,null,722.287],["2026-12-21T16:49:45.092425Z",true,"UP",1874.541,200,null,1873.51],["2026-12-21T16:50:46.087010Z",true,"UP",688.661,200,null,687.664],["2026-12-21T16:51:47.441385Z",true,"UP",864.62,200,null,863.0],["2026-12-21T16:52:48.500942Z",true,"UP",747.191,200,null,745.623],["2026-12-21T16:53:49.976434Z",true,"UP",1051.944,200,null,1050.684],["2026-12-21T16:54:51.957105Z",true,"UP",863.509,200,null,862.165],["2026-12-21T16:55:53.088747Z",true,"UP",819.901,200,null,818.707],["2026-12-21T16:56:54.141609Z",true,"UP",701.29,200,null,699.955],["2026-12-21T16:57:55.468048Z",true,"UP",856.918,200,null,855.315],["2026-12-21T16:58:57.514977Z",true,"UP",1733.152,200,null,1731.714],["2026-12-21T17:00:02.579682Z",true,"UP",4637.295,200,null,4636.149],["2026-12-21T17:01:03.948885Z",true,"UP",821.793,200,null,820.731],["2026-12-21T17:02:05.252382Z",true,"UP",963.917,200,null,962.617],["2026-12-21T17:03:06.277484Z",true,"UP",816.054,200,null,814.69],["2026-12-21T17:04:08.701905Z",true,"UP",2069.16,200,null,2067.691],["2026-12-21T17:05:10.657697Z",true,"UP",845.412,200,null,844.075],["2026-12-21T17:06:12.782759Z",true,"UP",1808.917,200,null,1807.587]]},"demo":{"incident":[["2026-12-21T16:10:08.189426Z",false,1,"UP",1.156,null,null],["2026-12-21T16:10:08.194608Z",true,1,"UP",21.571,200,null],["2026-12-21T16:10:19.206085Z",true,1,"UP",19.277,200,null],["2026-12-21T16:10:30.234336Z",true,1,"UP",28.505,200,null],["2026-12-21T16:10:41.247469Z",true,0,"UP",24.605,200,"content"],["2026-12-21T16:10:52.266380Z",true,0,"UP",24.422,200,"content"],["2026-12-21T16:11:03.276009Z",true,0,"DOWN",16.884,200,"content"],["2026-12-21T16:11:09.272443Z",false,1,"UP",0.671,null,null],["2026-12-21T16:11:14.295828Z",true,1,"DOWN",18.578,200,null],["2026-12-21T16:11:25.318392Z",true,1,"UP",20.546,200,null]],"latency":[["2026-12-21T16:11:25.318392Z",true,1,"UP",20.546,200,null],["2026-12-21T16:11:36.335285Z",true,1,"UP",19.169,200,null],["2026-12-21T16:11:49.860838Z",true,1,"UP",2528.625,200,null],["2026-12-21T16:12:02.872851Z",true,1,"UP",2521.336,200,null],["2026-12-21T16:12:13.392611Z",true,1,"UP",21.63,200,null],["2026-12-21T16:12:24.411296Z",true,1,"UP",19.657,200,null],["2026-12-21T16:12:35.432666Z",true,1,"UP",21.151,200,null]]}}</script>
+<script>
+const data=JSON.parse(document.querySelector('#data').textContent);
+const zone='Asia/Tomsk', fmt=new Intl.DateTimeFormat('ru-RU',{timeZone:zone,hour:'2-digit',minute:'2-digit',second:'2-digit'}), brief=new Intl.DateTimeFormat('ru-RU',{timeZone:zone,hour:'2-digit',minute:'2-digit'}), date=new Intl.DateTimeFormat('ru-RU',{timeZone:zone,day:'numeric',month:'long',year:'numeric'});
+const time=x=>fmt.format(new Date(x)), asMs=x=>Math.round(x).toLocaleString('ru-RU')+' мс';
+const colors={green:'#147438',blue:'#485752',red:'#a82431',grey:'#6b7970',grid:'#d7e1d9',ink:'#36423b'};
+const keys=[['tpu-lk','Личный кабинет ТПУ','HTTPS • каждые 45 с • проверяем фразу «Личный кабинет» на открытой странице'],['tpu-schedule','Расписание ТПУ','HTTPS • каждые 60 с'],['tpu-sogo','Почта SOGo','HTTPS • каждые 60 с'],['tpu-lms','Учебная платформа ТПУ','HTTPS • каждые 60 с']];
+const elem=(tag,container,content='',cls='')=>{const el=document.createElement(tag);el.className=cls;el.textContent=content;container.append(el);return el};
+const all=Object.values(data.series).flat().map(x=>Date.parse(x[0]));
+document.querySelector('#stamp').textContent='Снимок реальных HTTPS-проверок за '+date.format(new Date(data.captured))+'. Интервал данных '+time(Math.min(...all))+'–'+time(data.captured)+' по Томску. Страница обновляется при новом экспорте со стенда. Открытие страницы не запускает проверок.';
+function legend(container,items){const el=elem('div',container,'','legend');for(const [title,sw,shape] of items)elem('span',el,title,shape||'').style.setProperty('--sw',sw)}
+function metrics(container,items){const bar=elem('div',container,'','stats');for(const [label,value,cls] of items){const box=elem('div',bar);elem('span',box,label);elem('b',box,value,cls||'')}return bar}
+function seriesTable(container,header,rows){
+ const details=elem('details',container);elem('summary',details,'Исходные точки');const sc=elem('div',details,'','scroll');
+ const table=elem('table',sc), tr=elem('tr',elem('thead',table));for(const value of header)elem('th',tr,value);
+ const tbody=elem('tbody',table);
+ function update(values){
+  tbody.replaceChildren();
+  if(!values.length){elem('td',elem('tr',tbody),'За выбранный период точек нет.').colSpan=header.length;return}
+  for(const row of values){const line=elem('tr',tbody);row.forEach(value=>elem('td',line,value))}
+ }
+ update(rows);
+ return update;
+}
+const stateText=x=>({UP:'Доступен',DOWN:'Недоступен',UNKNOWN:'Не подтверждён'}[x]||'—');
+function chart(wrap,allRows,opt){
+ let rows=allRows, domain, updateRows=null, limit=null;
+ const defaults=opt.demo?[[30e3,'30 сек'],[60e3,'1 мин'],[null,'Весь сценарий']]:[[300e3,'5 мин'],[900e3,'15 мин'],[1800e3,'30 мин'],[null,'Весь снимок']];
+ const bar=elem('div',wrap,'','period-bar');
+ bar.setAttribute('role','group');
+ bar.setAttribute('aria-label','Интервал графика — '+opt.label);
+ elem('span',bar,'Период','period-label');
+ const buttons=defaults.map(([ms,label])=>{
+  const button=elem('button',bar,label);button.type='button';
+  button.addEventListener('click',()=>filter(ms));
+  return button;
+ });
+ const dataStart=Date.parse(allRows[0][0]);
+ const dataEnd=Date.parse(opt.demo?allRows.at(-1)[0]:data.captured);
+ const tip='Коснитесь точки, чтобы увидеть замер. С клавиатуры используйте ← и →.';
+
+ const fig=elem('figure',wrap), canvas=elem('canvas',fig,'','chart '+(opt.incident?'incident':'')), info=elem('div',fig,tip,'readout');
+ info.setAttribute('aria-live','polite');
+ canvas.setAttribute('aria-label',opt.label);canvas.tabIndex=0;
+ canvas.textContent='График. Значения доступны в разделе «Исходные точки».';
+
+ let selected=-1, locate;
+ function draw(){
+  const W=canvas.clientWidth,H=canvas.clientHeight;if(!W||!H)return;
+  const ratio=Math.min(2,window.devicePixelRatio||1);canvas.width=W*ratio;canvas.height=H*ratio;
+  const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);ctx.font='11px system-ui';ctx.lineWidth=1;
+  const L=opt.incident?46:51,R=12,T=16,B=29, PW=W-L-R, PH=H-T-B;
+  const X=t=>L+(t-domain[0])/Math.max(1,domain[1]-domain[0])*PW;
+  const Y=v=>T+PH*(1-v/(opt.max||1));
+  locate=rows.map(r=>X(Date.parse(r[0])));
+  function stroke(x1,y1,x2,y2,c,w=1){ctx.beginPath();ctx.strokeStyle=c;ctx.lineWidth=w;ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+  function point(px,py,col,diamond,large){ctx.fillStyle=col;ctx.beginPath();let r=large?6:4;if(diamond){ctx.moveTo(px,py-r);ctx.lineTo(px+r,py);ctx.lineTo(px,py+r);ctx.lineTo(px-r,py);ctx.closePath()}else ctx.arc(px,py,r,0,Math.PI*2);ctx.fill()}
+  if(opt.incident){
+   let i1=allRows.findIndex(r=>r[1]&&r[3]==='DOWN'),i2=allRows.findIndex((r,i)=>i>i1&&r[1]&&r[3]==='UP');
+   if(i1>=0&&i2>=0){const left=Math.max(L,X(Date.parse(allRows[i1][0]))),right=Math.min(W-R,X(Date.parse(allRows[i2][0])));if(right>left){ctx.fillStyle='#f8eaea';ctx.fillRect(left,T,right-left,PH)}}
+   const bands=[T+PH*.28,T+PH*.76];
+   ['HTTP','TCP'].forEach((label,i)=>{stroke(L,bands[i],W-R,bands[i],colors.grid);ctx.fillStyle=colors.ink;ctx.fillText(label,2,bands[i]+4)});
+   rows.forEach((r,i)=>point(locate[i],bands[r[1]?0:1],r[2]?colors.green:colors.red,!r[2],i===selected));
+  } else {
+   for(let i=0;i<5;i++){const value=(opt.max||1)*i/4, y=Y(value);stroke(L,y,W-R,y,colors.grid);ctx.fillStyle=colors.ink;ctx.textAlign='right';ctx.fillText(Math.round(value).toLocaleString('ru-RU'),L-7,y+4)}
+   ctx.textAlign='left';ctx.fillStyle=colors.ink;ctx.fillText('мс',4,10);
+   for(const [col,detect] of [[colors.blue,opt.headers],[colors.green,opt.duration]]){
+    if(!detect)continue;
+    ctx.beginPath();ctx.strokeStyle=col;ctx.lineWidth=2;let first=true;
+    rows.forEach((r,i)=>{const v=detect(r);if(typeof v!=='number'){first=true;return}const px=locate[i],py=Y(v);if(first)ctx.moveTo(px,py);else ctx.lineTo(px,py);first=false});ctx.stroke();
+    rows.forEach((r,i)=>{const v=detect(r);if(typeof v==='number'){const fail=opt.failed(r);point(locate[i],Y(v),fail?colors.red:col,fail,i===selected)}});
+   }
+  }
+  if(selected>=0){ctx.setLineDash([3,3]);stroke(locate[selected],T,locate[selected],H-B,colors.grey);ctx.setLineDash([])}
+  const steps=W<360?2:3;
+  for(let i=0;i<=steps;i++){const k=i/steps,t=domain[0]+k*(domain[1]-domain[0]);ctx.textAlign=i===0?'left':i===steps?'right':'center';ctx.fillStyle=colors.ink;ctx.fillText(time(t),L+k*PW,H-7)}
+ }
+ function select(i){selected=Math.min(rows.length-1,Math.max(0,i));info.textContent=opt.describe(rows[selected]);draw()}
+ canvas.addEventListener('pointerup',e=>{if(!locate)return;const x=e.clientX-canvas.getBoundingClientRect().left;let idx=0;locate.forEach((k,i)=>{if(Math.abs(k-x)<Math.abs(locate[idx]-x))idx=i});select(idx)});
+ canvas.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();select(selected<0?0:selected+(e.key==='ArrowRight'?1:-1))}});
+ new ResizeObserver(()=>{if(domain&&rows.length)draw()}).observe(canvas);
+ if(opt.caption)elem('figcaption',fig,opt.caption);
+ function filter(ms){
+  limit=ms;
+  const from=ms===null?dataStart:Math.max(dataStart,dataEnd-ms);
+  domain=[from,dataEnd];
+  rows=allRows.filter(r=>Date.parse(r[0])>=from&&Date.parse(r[0])<=dataEnd);
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(defaults[i][0]===limit)));
+  selected=-1;
+  canvas.hidden=!rows.length;
+  info.textContent=rows.length?tip:'За выбранный период нет проверок.';
+  if(updateRows)updateRows(rows);
+  if(rows.length)draw();
+ }
+ filter(null);
+ return function bind(callback){updateRows=callback;callback(rows)};
+}
+function service(key,name,desc){
+ const priority=key==='tpu-lk', parent=document.querySelector(priority?'#primary':'#other'), art=elem('article',parent,'','service'+(priority?' priority':''));
+ if(priority)art.id='lk';
+ elem('h3',art,name);elem('p',art,desc,'sub');const rows=data.series[key],last=rows.at(-1), errors=rows.filter(r=>!r[1]).length;
+ const summary=metrics(art,[['Статус на момент снимка',stateText(last[2]),last[2]==='UP'?'good':''],['Последняя длительность',asMs(last[3])],['Ошибки / проверки',errors+' / '+rows.length]]);
+ legend(art,[['Полная длительность',colors.green],...(priority?[['Время до заголовков',colors.blue]]:[]),...(errors?[['Неуспешная проба',colors.red,'diamond']]:[])]);
+ const max=Math.max(100,Math.ceil(Math.max(...rows.map(r=>r[3]||0))/100)*100);
+ const bind=chart(art,rows,{label:'Время ответа — '+name,max,headers:priority?r=>r[6]:null,duration:r=>r[3],failed:r=>!r[1],
+   describe:r=>time(r[0])+' · '+(r[1]?'успешная проба':'ошибка')+' · '+(r[4]?'HTTP '+r[4]:'нет HTTP-кода')+' · '+asMs(r[3])+(priority&&r[6]!==null?' · до заголовков '+asMs(r[6]):'')+(r[5]?' · '+r[5]:''),
+   caption:'Каждая точка — одна проверка. Статус и последняя длительность показаны на момент снимка.'});
+ const table=seriesTable(art,['Время','Результат','HTTP','Длительность'],[]);
+ bind(visible=>{
+  table(visible.map(r=>[time(r[0]),r[1]?'Успех':'Ошибка',r[4]??'—',asMs(r[3])]));
+  summary.lastElementChild.querySelector('b').textContent=visible.filter(r=>!r[1]).length+' / '+visible.length;
+ });
+}
+keys.forEach(tuple=>service(...tuple));
+const d=document.querySelector('#democharts'), inc=elem('article',d,'','service');
+elem('h3',inc,'Страница дала сбой при открытом порте');
+elem('p',inc,'HTTP вернул 200, но в тексте обнаружена запрещённая фраза. TCP-пробы в показанном окне успешны.','sub');
+legend(inc,[['Успешная проба',colors.green],['Ошибка текста',colors.red,'diamond'],['Подтверждённый сбой HTTP','#edd4d5']]);
+const bindIncident=chart(inc,data.demo.incident,{demo:true,incident:true,label:'История проб HTTP и TCP при сбое страницы',
+describe:r=>time(r[0])+' · '+(r[1]?'HTTP':'TCP')+' · '+(r[2]?'успешная проба':'ошибка текста')+' · '+stateText(r[3]),
+caption:'Три ошибки привели к DOWN. Через две успешные пробы статус вернулся в UP. На TCP-дорожке показаны только выполненные измерения.'});
+const incidentTable=seriesTable(inc,['Время','Проверка','Исход','Статус'],[]);
+bindIncident(rows=>incidentTable(rows.map(r=>[time(r[0]),r[1]?'HTTP':'TCP',r[2]?'Успех':'Ошибка текста',r[3]])));
+const slow=elem('article',d,'','service');
+elem('h3',slow,'Замедление без остановки сервиса');
+elem('p',slow,'Записанные проверки учебной страницы до, во время и после добавленной задержки.','sub');
+metrics(slow,[['Обычный ответ',asMs(data.demo.latency[1][4])],['Во время задержки',asMs(Math.max(...data.demo.latency.map(r=>r[4])))],['После возврата',asMs(data.demo.latency.at(-1)[4])]]);
+const bindSlow=chart(slow,data.demo.latency,{demo:true,label:'Замедление учебного портала в миллисекундах',max:2800,duration:r=>r[4],failed:r=>!r[2],
+describe:r=>time(r[0])+' · '+asMs(r[4])+' · '+(r[2]?'успешная проба':'ошибка'),caption:'На стенде к ответу добавили 2,5 с. В этом сценарии все показанные проверки остались успешными.'});
+const slowTable=seriesTable(slow,['Время','Результат','Длительность'],[]);
+bindSlow(rows=>slowTable(rows.map(r=>[time(r[0]),r[2]?'Успех':'Ошибка',asMs(r[4])])));
+
+const links=[...document.querySelectorAll('nav a')];
+function highlight(){
+ const threshold=document.querySelector('nav').getBoundingClientRect().bottom+45;
+ const atBottom=window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-4;
+ const active=atBottom?links.at(-1):links.filter(link=>document.querySelector(link.hash).getBoundingClientRect().top<=threshold).at(-1)||links[0];
+ for(const link of links){
+  if(link===active)link.setAttribute('aria-current','location');
+  else link.removeAttribute('aria-current');
+ }
+}
+addEventListener('scroll',highlight,{passive:true});
+addEventListener('hashchange',highlight);
+highlight();
+</script>
+</body></html>
