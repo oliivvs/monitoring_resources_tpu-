@@ -57,6 +57,9 @@ class AppSettings(BaseSettings):
     # Новые, независимые секреты для входящих интеграций.
     read_token: SecretStr | None = None
     tpu_sync_token: SecretStr | None = None
+    customer_read_token: SecretStr | None = None
+    # JSON-карта: внешний service_id -> ID основной проверки в SQLite.
+    customer_services: str = "{}"
 
     def sender_destination(self) -> tuple[str, SecretStr]:
         """Проверяется только при запуске Sender и перед резервированием события."""

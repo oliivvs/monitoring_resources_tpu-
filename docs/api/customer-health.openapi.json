@@ -1,0 +1,1334 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "API данных мониторинга ТПУ для заказчика",
+    "version": "1.0.0-draft",
+    "description": "Проект для согласования. Заказчик запрашивает сохранённые результаты по HTTPS. GET не запускает проверку. Дополнительные источники подключаются отдельно. Адреса, лимиты и перечень сервисов подтверждаются перед подключением. Все примеры условные."
+  },
+  "servers": [
+    {
+      "url": "https://monitoring-test.example.invalid",
+      "description": "Заменить на согласованный адрес тестового контура"
+    },
+    {
+      "url": "https://monitoring.example.invalid",
+      "description": "Заменить на согласованный рабочий адрес"
+    }
+  ],
+  "security": [
+    {
+      "CustomerBearer": []
+    }
+  ],
+  "paths": {
+    "/api/v1/service-health/services": {
+      "get": {
+        "operationId": "listCustomerServices",
+        "summary": "Список разрешённых сервисов",
+        "description": "Возвращает только сервисы, разрешённые для этого клиента. Пилот включает четыре сервиса.",
+        "responses": {
+          "200": {
+            "description": "Список сервисов",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceList"
+                },
+                "examples": {
+                  "pilot": {
+                    "summary": "Четыре сервиса пилота",
+                    "value": {
+                      "schema_version": "1.0",
+                      "as_of": "2026-12-22T07:25:00Z",
+                      "items": [
+                        {
+                          "service_id": "tpu-lk",
+                          "service_name": "Личный кабинет ТПУ",
+                          "resource_id": "tpu-lk",
+                          "check_type": "HTTP",
+                          "active": true,
+                          "status": "UP",
+                          "freshness": "fresh",
+                          "checked_at": "2026-12-22T07:24:50Z"
+                        },
+                        {
+                          "service_id": "tpu-schedule",
+                          "service_name": "Расписание ТПУ",
+                          "resource_id": "tpu-schedule",
+                          "check_type": "HTTP",
+                          "active": true,
+                          "status": "UP",
+                          "freshness": "fresh",
+                          "checked_at": "2026-12-22T07:24:50Z"
+                        },
+                        {
+                          "service_id": "tpu-sogo",
+                          "service_name": "Почта SOGo",
+                          "resource_id": "tpu-sogo",
+                          "check_type": "HTTP",
+                          "active": true,
+                          "status": "UP",
+                          "freshness": "fresh",
+                          "checked_at": "2026-12-22T07:24:50Z"
+                        },
+                        {
+                          "service_id": "tpu-lms",
+                          "service_name": "Учебная платформа ТПУ",
+                          "resource_id": "tpu-lms",
+                          "check_type": "HTTP",
+                          "active": true,
+                          "status": "UP",
+                          "freshness": "fresh",
+                          "checked_at": "2026-12-22T07:24:50Z"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Токен отсутствует или недействителен.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "WWW-Authenticate": {
+                "schema": {
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "error": {
+                    "summary": "Токен отсутствует или недействителен.",
+                    "value": {
+                      "error": "unauthorized",
+                      "message": "Токен отсутствует или недействителен."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Доступ к API запрещён для этого клиента.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "error": {
+                    "summary": "Доступ к API запрещён для этого клиента.",
+                    "value": {
+                      "error": "forbidden",
+                      "message": "Доступ к API запрещён для этого клиента."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов превышен.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Сколько секунд ждать перед повтором.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "error": {
+                    "summary": "Лимит запросов превышен.",
+                    "value": {
+                      "error": "too_many_requests",
+                      "message": "Лимит запросов превышен."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Снимок основных данных временно недоступен.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "error": {
+                    "summary": "Снимок основных данных временно недоступен.",
+                    "value": {
+                      "error": "snapshot_unavailable",
+                      "message": "Снимок основных данных временно недоступен."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/service-health/services/{service_id}": {
+      "get": {
+        "operationId": "getCustomerService",
+        "summary": "Карточка сервиса",
+        "description": "HTTP 200 означает, что снимок получен. Сам сервис при этом может иметь статус DOWN. Отсутствие дополнительных метрик не мешает вернуть данные проверок.",
+        "parameters": [
+          {
+            "name": "service_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+            },
+            "example": "tpu-lk"
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1h",
+                "24h"
+              ],
+              "default": "1h"
+            },
+            "description": "Окно статистики проб. Перцентили всегда считаются за один час."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Снимок сервиса",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceDetails"
+                },
+                "examples": {
+                  "without_extra_metrics": {
+                    "summary": "Только данные проверок",
+                    "value": {
+                      "schema_version": "1.0",
+                      "as_of": "2026-12-22T07:25:00Z",
+                      "service": {
+                        "service_id": "tpu-lk",
+                        "service_name": "Личный кабинет ТПУ",
+                        "resource_id": "tpu-lk",
+                        "check_type": "HTTP",
+                        "active": true,
+                        "status": "UP",
+                        "freshness": "fresh",
+                        "checked_at": "2026-12-22T07:24:50Z"
+                      },
+                      "last_check": {
+                        "success": true,
+                        "response_time_ms": 430,
+                        "headers_ms": 425,
+                        "connect_ms": null,
+                        "http_status_code": 200,
+                        "error_kind": null
+                      },
+                      "probe_statistics": {
+                        "window": "1h",
+                        "from": "2026-12-22T06:25:00Z",
+                        "to": "2026-12-22T07:25:00Z",
+                        "ok": 38,
+                        "errors": 2,
+                        "success_pct": 95,
+                        "errors_by_kind": {
+                          "dns": 1,
+                          "timeout": 1
+                        },
+                        "estimated_missed_checks": 1
+                      },
+                      "probe_latency_1h": {
+                        "sample_count": 38,
+                        "p50_ms": 430,
+                        "p95_ms": 840
+                      },
+                      "traffic": {
+                        "state": "not_configured",
+                        "observed_at": null
+                      },
+                      "infrastructure": {
+                        "state": "not_configured",
+                        "observed_at": null
+                      }
+                    }
+                  },
+                  "with_extra_metrics": {
+                    "summary": "Данные проверок, трафика и узлов",
+                    "value": {
+                      "schema_version": "1.0",
+                      "as_of": "2026-12-22T07:25:00Z",
+                      "service": {
+                        "service_id": "tpu-lk",
+                        "service_name": "Личный кабинет ТПУ",
+                        "resource_id": "tpu-lk",
+                        "check_type": "HTTP",
+                        "active": true,
+                        "status": "UP",
+                        "freshness": "fresh",
+                        "checked_at": "2026-12-22T07:24:50Z"
+                      },
+                      "last_check": {
+                        "success": true,
+                        "response_time_ms": 430,
+                        "headers_ms": 425,
+                        "connect_ms": null,
+                        "http_status_code": 200,
+                        "error_kind": null
+                      },
+                      "probe_statistics": {
+                        "window": "1h",
+                        "from": "2026-12-22T06:25:00Z",
+                        "to": "2026-12-22T07:25:00Z",
+                        "ok": 38,
+                        "errors": 2,
+                        "success_pct": 95,
+                        "errors_by_kind": {
+                          "dns": 1,
+                          "timeout": 1
+                        },
+                        "estimated_missed_checks": 1
+                      },
+                      "probe_latency_1h": {
+                        "sample_count": 38,
+                        "p50_ms": 430,
+                        "p95_ms": 840
+                      },
+                      "traffic": {
+                        "state": "fresh",
+                        "observed_at": "2026-12-22T07:24:45Z",
+                        "metrics": {
+                          "requests_per_second_5m": 24.5,
+                          "errors_5xx_per_second_5m": 0.1,
+                          "errors_5xx_pct_5m": 0.41
+                        }
+                      },
+                      "infrastructure": {
+                        "state": "fresh",
+                        "observed_at": "2026-12-22T07:24:43Z",
+                        "nodes": [
+                          {
+                            "host_id": "lk-node-01",
+                            "cpu_used_pct_5m": 47.2,
+                            "ram_used_bytes": 2147483648,
+                            "disk_used_pct": 61.3,
+                            "net_rx_bytes_per_second_5m": 187000,
+                            "net_tx_bytes_per_second_5m": 292000
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "dns_failure": {
+                    "summary": "DNS-ошибка без ответа HTTP",
+                    "value": {
+                      "schema_version": "1.0",
+                      "as_of": "2026-12-22T07:25:00Z",
+                      "service": {
+                        "service_id": "tpu-lk",
+                        "service_name": "Личный кабинет ТПУ",
+                        "resource_id": "tpu-lk",
+                        "check_type": "HTTP",
+                        "active": true,
+                        "status": "DOWN",
+                        "freshness": "fresh",
+                        "checked_at": "2026-12-22T07:24:30Z"
+                      },
+                      "last_check": {
+                        "success": false,
+                        "response_time_ms": 4010,
+                        "headers_ms": null,
+                        "connect_ms": null,
+                        "http_status_code": null,
+                        "error_kind": "dns"
+                      },
+                      "probe_statistics": {
+                        "window": "1h",
+                        "from": "2026-12-22T06:25:00Z",
+                        "to": "2026-12-22T07:25:00Z",
+                        "ok": 38,
+                        "errors": 2,
+                        "success_pct": 95,
+                        "errors_by_kind": {
+                          "dns": 1,
+                          "timeout": 1
+                        },
+                        "estimated_missed_checks": 1
+                      },
+                      "probe_latency_1h": {
+                        "sample_count": 38,
+                        "p50_ms": 430,
+                        "p95_ms": 840
+                      },
+                      "traffic": {
+                        "state": "not_configured",
+                        "observed_at": null
+                      },
+                      "infrastructure": {
+                        "state": "not_configured",
+                        "observed_at": null
+                      }
+                    }
+                  },
+                  "stale_traffic": {
+                    "summary": "Трафик устарел, данные проверок доступны",
+                    "value": {
+                      "schema_version": "1.0",
+                      "as_of": "2026-12-22T07:25:00Z",
+                      "service": {
+                        "service_id": "tpu-lk",
+                        "service_name": "Личный кабинет ТПУ",
+                        "resource_id": "tpu-lk",
+                        "check_type": "HTTP",
+                        "active": true,
+                        "status": "UP",
+                        "freshness": "fresh",
+                        "checked_at": "2026-12-22T07:24:50Z"
+                      },
+                      "last_check": {
+                        "success": true,
+                        "response_time_ms": 430,
+                        "headers_ms": 425,
+                        "connect_ms": null,
+                        "http_status_code": 200,
+                        "error_kind": null
+                      },
+                      "probe_statistics": {
+                        "window": "1h",
+                        "from": "2026-12-22T06:25:00Z",
+                        "to": "2026-12-22T07:25:00Z",
+                        "ok": 38,
+                        "errors": 2,
+                        "success_pct": 95,
+                        "errors_by_kind": {
+                          "dns": 1,
+                          "timeout": 1
+                        },
+                        "estimated_missed_checks": 1
+                      },
+                      "probe_latency_1h": {
+                        "sample_count": 38,
+                        "p50_ms": 430,
+                        "p95_ms": 840
+                      },
+                      "traffic": {
+                        "state": "stale",
+                        "observed_at": "2026-12-22T07:15:00Z"
+                      },
+                      "infrastructure": {
+                        "state": "fresh",
+                        "observed_at": "2026-12-22T07:24:43Z",
+                        "nodes": [
+                          {
+                            "host_id": "lk-node-01",
+                            "cpu_used_pct_5m": 47.2,
+                            "ram_used_bytes": 2147483648,
+                            "disk_used_pct": 61.3,
+                            "net_rx_bytes_per_second_5m": 187000,
+                            "net_tx_bytes_per_second_5m": 292000
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Неверные параметры запроса.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "error": {
+                    "summary": "Неверные параметры запроса.",
+                    "value": {
+                      "error": "invalid_request",
+                      "message": "Неверные параметры запроса."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Токен отсутствует или недействителен.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "WWW-Authenticate": {
+                "schema": {
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "error": {
+                    "summary": "Токен отсутствует или недействителен.",
+                    "value": {
+                      "error": "unauthorized",
+                      "message": "Токен отсутствует или недействителен."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Доступ к API запрещён для этого клиента.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "error": {
+                    "summary": "Доступ к API запрещён для этого клиента.",
+                    "value": {
+                      "error": "forbidden",
+                      "message": "Доступ к API запрещён для этого клиента."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Сервис не найден или не входит в разрешённый список.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "error": {
+                    "summary": "Сервис не найден или не входит в разрешённый список.",
+                    "value": {
+                      "error": "not_found",
+                      "message": "Сервис не найден или не входит в разрешённый список."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов превышен.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Сколько секунд ждать перед повтором.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "error": {
+                    "summary": "Лимит запросов превышен.",
+                    "value": {
+                      "error": "too_many_requests",
+                      "message": "Лимит запросов превышен."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Снимок основных данных временно недоступен.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "error": {
+                    "summary": "Снимок основных данных временно недоступен.",
+                    "value": {
+                      "error": "snapshot_unavailable",
+                      "message": "Снимок основных данных временно недоступен."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "CustomerBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Индивидуальный токен заказчика только для чтения. Передаётся в Authorization."
+      }
+    },
+    "schemas": {
+      "ServiceSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "service_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "description": "Стабильный ID карточки в реестре заказчика."
+          },
+          "service_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "resource_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "description": "ID основной мониторинговой проверки этого сервиса."
+          },
+          "check_type": {
+            "type": "string",
+            "enum": [
+              "HTTP",
+              "TCP"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "UP",
+              "DOWN",
+              "UNKNOWN"
+            ],
+            "description": "Подтверждённое состояние мониторинга. Может отличаться от исхода последней пробы."
+          },
+          "freshness": {
+            "type": "string",
+            "enum": [
+              "fresh",
+              "stale",
+              "no_data"
+            ],
+            "description": "Состояние данных основной проверки. При отсутствии пробы текущей версии — no_data."
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Время завершения последней принятой пробы текущей версии."
+          }
+        },
+        "required": [
+          "service_id",
+          "service_name",
+          "resource_id",
+          "check_type",
+          "active",
+          "status",
+          "freshness",
+          "checked_at"
+        ]
+      },
+      "LastCheck": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "response_time_ms": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Полная длительность пробы, включая таймаут при его наличии."
+          },
+          "headers_ms": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Время до HTTP-заголовков. Для TCP или незавершённой фазы — null."
+          },
+          "connect_ms": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Время до TCP-подключения для TCP-пробы. Иначе null."
+          },
+          "http_status_code": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 599
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Код ответа HTTP. При отсутствии ответа или для TCP — null."
+          },
+          "error_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "dns",
+                  "connect",
+                  "tls",
+                  "timeout",
+                  "http_status",
+                  "content",
+                  "body_format",
+                  "network",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Обобщённая причина. При успехе — null. Старая ошибка без причины — other."
+          }
+        },
+        "required": [
+          "success",
+          "response_time_ms",
+          "headers_ms",
+          "connect_ms",
+          "http_status_code",
+          "error_kind"
+        ]
+      },
+      "ProbeStatistics": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "window": {
+            "type": "string",
+            "enum": [
+              "1h",
+              "24h"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "Временная граница окна. Не включается. Учитывается только текущая версия."
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$",
+            "description": "Верхняя граница окна. Включается и совпадает с as_of."
+          },
+          "ok": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "errors": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "success_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "100 × ok / (ok + errors). При пустом окне — null."
+          },
+          "errors_by_kind": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "dns": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "connect": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "tls": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "timeout": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "http_status": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "content": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "body_format": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "network": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "other": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "estimated_missed_checks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Оценка пропусков для непрерывно активной версии. Иначе null."
+          }
+        },
+        "required": [
+          "window",
+          "from",
+          "to",
+          "ok",
+          "errors",
+          "success_pct",
+          "errors_by_kind",
+          "estimated_missed_checks"
+        ]
+      },
+      "ProbeLatency1h": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sample_count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Число успешных проб с полной длительностью в часовом окне."
+          },
+          "p50_ms": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Часовой p50. При пустой выборке — null."
+          },
+          "p95_ms": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Часовой p95. При числе замеров меньше 20 — null."
+          }
+        },
+        "required": [
+          "sample_count",
+          "p50_ms",
+          "p95_ms"
+        ]
+      },
+      "Traffic": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "fresh",
+              "stale",
+              "no_data",
+              "not_configured"
+            ]
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Время последнего измерения источника. До первой пробы — null."
+          },
+          "metrics": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "requests_per_second_5m": {
+                "type": "number",
+                "minimum": 0
+              },
+              "errors_5xx_per_second_5m": {
+                "type": "number",
+                "minimum": 0
+              },
+              "errors_5xx_pct_5m": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "При нулевом количестве запросов — null."
+              }
+            },
+            "required": [
+              "requests_per_second_5m",
+              "errors_5xx_per_second_5m",
+              "errors_5xx_pct_5m"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "observed_at"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "state": {
+                  "const": "fresh"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "metrics"
+              ],
+              "properties": {
+                "observed_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "Z$"
+                }
+              }
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "metrics"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "state": {
+                  "enum": [
+                    "not_configured",
+                    "no_data"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "observed_at": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Infrastructure": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "fresh",
+              "stale",
+              "no_data",
+              "not_configured"
+            ]
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Время последнего измерения источника. До первой пробы — null."
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HostMetrics"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "state",
+          "observed_at"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "state": {
+                  "const": "fresh"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "nodes"
+              ],
+              "properties": {
+                "observed_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "Z$"
+                }
+              }
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "nodes"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "state": {
+                  "enum": [
+                    "not_configured",
+                    "no_data"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "observed_at": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "HostMetrics": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "host_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+            "description": "Согласованный идентификатор узла без адреса."
+          },
+          "cpu_used_pct_5m": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "ram_used_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "disk_used_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Заполненность одного заранее согласованного тома узла."
+          },
+          "net_rx_bytes_per_second_5m": {
+            "type": "number",
+            "minimum": 0
+          },
+          "net_tx_bytes_per_second_5m": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "host_id"
+        ],
+        "minProperties": 2
+      },
+      "ServiceList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema_version": {
+            "const": "1.0"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceSummary"
+            }
+          }
+        },
+        "required": [
+          "schema_version",
+          "as_of",
+          "items"
+        ]
+      },
+      "ServiceDetails": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema_version": {
+            "const": "1.0"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "service": {
+            "$ref": "#/components/schemas/ServiceSummary"
+          },
+          "last_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "probe_statistics": {
+            "$ref": "#/components/schemas/ProbeStatistics"
+          },
+          "probe_latency_1h": {
+            "$ref": "#/components/schemas/ProbeLatency1h"
+          },
+          "traffic": {
+            "$ref": "#/components/schemas/Traffic"
+          },
+          "infrastructure": {
+            "$ref": "#/components/schemas/Infrastructure"
+          }
+        },
+        "required": [
+          "schema_version",
+          "as_of",
+          "service",
+          "last_check",
+          "probe_statistics",
+          "probe_latency_1h",
+          "traffic",
+          "infrastructure"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "invalid_request",
+              "unauthorized",
+              "forbidden",
+              "not_found",
+              "too_many_requests",
+              "snapshot_unavailable"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "error",
+          "message"
+        ]
+      }
+    }
+  }
+}

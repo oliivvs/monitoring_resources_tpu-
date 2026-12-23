@@ -1,0 +1,7 @@
+# Подключается дополнительно к compose.yaml. В рабочем контуре доступ
+# заказчика ограничивается маршрутом /api/v1/service-health/services.
+services:
+  api:
+    environment:
+      MONITORING_CUSTOMER_READ_TOKEN: ${MONITORING_CUSTOMER_READ_TOKEN:-}
+      MONITORING_CUSTOMER_SERVICES: ${MONITORING_CUSTOMER_SERVICES:-}
