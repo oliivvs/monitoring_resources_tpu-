@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from app.config import AppSettings
+from app.routes.customer_health import router as customer_health_router
 from app.routes.resources import router as resources_router
 from app.routes.statuses import router as statuses_router
 from app.routes.tpu_events import router as tpu_events_router
@@ -36,3 +37,4 @@ def health() -> HealthResponse:
 app.include_router(resources_router)
 app.include_router(statuses_router)
 app.include_router(tpu_events_router)
+app.include_router(customer_health_router)

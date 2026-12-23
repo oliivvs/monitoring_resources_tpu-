@@ -3,8 +3,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from math import ceil
 
-from sqlalchemy import text
-from sqlalchemy.engine import Engine
+from sqlalchemy import bindparam, text
+from sqlalchemy.engine import Connection, Engine
 
 from db.session import read_transaction
 from shared.schemas import from_utc_iso, to_utc_iso
@@ -35,7 +35,7 @@ CURRENT_CONFIG = """
 """
 
 LATEST_SQL = """
-    SELECT r.id AS resource_id, r.active, v.check_type, v.effective_at,
+    SELECT r.id AS resource_id, r.name AS resource_name, r.active, v.check_type, v.effective_at,
            v.interval_seconds, c.checked_at, c.success, c.resulting_status,
            c.response_time_ms, c.http_status_code,
            {headers}, {connect}, {reason} AS error_kind
@@ -47,7 +47,7 @@ LATEST_SQL = """
           AND p.checked_at >= v.effective_at AND p.checked_at <= :now
         ORDER BY p.checked_at DESC LIMIT 1
     )
-    WHERE v.effective_at <= :now
+    WHERE v.effective_at <= :now {restriction}
     ORDER BY r.id
 """
 
@@ -61,31 +61,34 @@ COUNTS_SQL = """
     CROSS JOIN check_results AS c ON c.resource_id = r.id AND c.config_version_id = v.id
       AND c.checked_at >= max(v.effective_at, :start_24h)
       AND c.checked_at != :start_24h AND c.checked_at <= :now
+    WHERE 1=1 {restriction}
     GROUP BY r.id, c.success, error_kind
 """
 
-DURATIONS_SQL = f"""
+DURATIONS_SQL = """
     SELECT r.id AS resource_id, c.response_time_ms
-    {CURRENT_CONFIG}
+    {current_config}
     CROSS JOIN check_results AS c ON c.resource_id = r.id AND c.config_version_id = v.id
       AND c.checked_at >= max(v.effective_at, :start_1h)
       AND c.checked_at != :start_1h AND c.checked_at <= :now
-    WHERE c.success = 1 AND c.response_time_ms IS NOT NULL
+    WHERE c.success = 1 AND c.response_time_ms IS NOT NULL {restriction}
 """
 
 
-def _queries(columns: set[str]) -> tuple[str, str, str]:
+def _queries(columns: set[str], *, scoped: bool = False) -> tuple[str, str, str]:
     # До миграции А1 старые ошибки учитываются как other, замеров фаз нет.
     reason = "c.error_kind" if "error_kind" in columns else "NULL"
+    restriction = "AND r.id IN :resource_ids" if scoped else ""
     return (
         LATEST_SQL.format(
+            restriction=restriction,
             current_config=CURRENT_CONFIG,
             headers="c.headers_ms" if "headers_ms" in columns else "NULL AS headers_ms",
             connect="c.connect_ms" if "connect_ms" in columns else "NULL AS connect_ms",
             reason=reason,
         ),
-        COUNTS_SQL.format(current_config=CURRENT_CONFIG, reason=reason),
-        DURATIONS_SQL,
+        COUNTS_SQL.format(current_config=CURRENT_CONFIG, reason=reason, restriction=restriction),
+        DURATIONS_SQL.format(current_config=CURRENT_CONFIG, restriction=restriction),
     )
 
 
@@ -111,48 +114,92 @@ def _latest_samples(row, emit) -> None:
     elif row.connect_ms is not None:
         emit("tpu_tcp_connect_seconds", row.connect_ms / 1000)
     if not row.success:
-        emit("tpu_last_check_error", 1, reason=_error_reason(row.error_kind))
+        emit("tpu_last_check_error", 1, reason=error_reason(row.error_kind))
 
 
-def _error_reason(value: str | None) -> str:
+def error_reason(value: str | None) -> str:
     return value if value in ERROR_REASONS else "other"
 
 
-def _window_samples(row, counts, now_utc: datetime, emit) -> None:
+def window_counts(counts, window: str) -> tuple[int, dict[str, int]]:
+    """Сводка по принятым проверкам. Нулевые причины сохраняются."""
+    column = "count_" + window
+    reasons = dict.fromkeys(ERROR_REASONS, 0)
+    ok = 0
+    for count in counts:
+        value = getattr(count, column)
+        if count.success:
+            ok += value
+        else:
+            reasons[error_reason(count.error_kind)] += value
+    return ok, reasons
+
+
+def estimated_missed(row, span: timedelta, now_utc: datetime, completed: int) -> int | None:
+    if not row.active:
+        return None
     config_since = from_utc_iso(row.effective_at)
+    elapsed = now_utc - max(now_utc - span, config_since)
+    return max(0, elapsed // timedelta(seconds=row.interval_seconds) - completed)
+
+
+def latency_percentiles(values) -> tuple[float | None, float | None]:
+    """Перцентили полных длительностей в миллисекундах."""
+    ordered = sorted(values)
+    n = len(ordered)
+    return (
+        ordered[ceil(0.50 * n) - 1] if n else None,
+        ordered[ceil(0.95 * n) - 1] if n >= 20 else None,
+    )
+
+
+def _window_samples(row, counts, now_utc: datetime, emit) -> None:
     for window, span in WINDOWS:
-        column = "count_" + window
-        reasons = dict.fromkeys(ERROR_REASONS, 0)
-        ok = 0
-        for count in counts:
-            value = getattr(count, column)
-            if count.success:
-                ok += value
-            else:
-                reasons[_error_reason(count.error_kind)] += value
+        ok, reasons = window_counts(counts, window)
         errors = sum(reasons.values())
         emit("tpu_checks", ok, window=window, result="ok")
         emit("tpu_checks", errors, window=window, result="error")
         for reason, value in reasons.items():
             emit("tpu_check_errors", value, window=window, reason=reason)
-        if row.active:
-            elapsed = now_utc - max(now_utc - span, config_since)
-            expected = elapsed // timedelta(seconds=row.interval_seconds)
-            emit("tpu_estimated_missed_checks", max(0, expected - ok - errors), window=window)
+        missed = estimated_missed(row, span, now_utc, ok + errors)
+        if missed is not None:
+            emit("tpu_estimated_missed_checks", missed, window=window)
 
 
-def build_snapshot(engine: Engine, now_utc: datetime) -> tuple[GaugeSample, ...]:
-    """Возвращает готовые Gauge-ряды. Метку env добавляет Prometheus."""
+def read_snapshot_rows(
+    conn: Connection,
+    now_utc: datetime,
+    *,
+    resource_ids: tuple[str, ...] | None = None,
+    include_statistics: bool = True,
+):
+    """Читает данные текущих версий в одной read-транзакции."""
     params = {"now": to_utc_iso(now_utc)}
     for window, span in WINDOWS:
         params[f"start_{window}"] = to_utc_iso(now_utc - span)
 
+    scoped = resource_ids is not None
+    if scoped:
+        params["resource_ids"] = resource_ids
+
+    def execute(query):
+        statement = text(query)
+        if scoped:
+            statement = statement.bindparams(bindparam("resource_ids", expanding=True))
+        return conn.execute(statement, params).all()
+
+    columns = {row.name for row in conn.exec_driver_sql("PRAGMA table_info(check_results)")}
+    latest_query, counts_query, durations_query = _queries(columns, scoped=scoped)
+    latest = execute(latest_query)
+    if not include_statistics:
+        return latest, [], []
+    return latest, execute(counts_query), execute(durations_query)
+
+
+def build_snapshot(engine: Engine, now_utc: datetime) -> tuple[GaugeSample, ...]:
+    """Возвращает готовые Gauge-ряды. Метку env добавляет Prometheus."""
     with read_transaction(engine) as conn:
-        columns = {row.name for row in conn.exec_driver_sql("PRAGMA table_info(check_results)")}
-        latest_query, counts_query, durations_query = _queries(columns)
-        latest = conn.execute(text(latest_query), params).all()
-        counts = conn.execute(text(counts_query), params).all()
-        durations = conn.execute(text(durations_query), params).all()
+        latest, counts, durations = read_snapshot_rows(conn, now_utc)
 
     counts_by_resource = {}
     for count in counts:
@@ -171,10 +218,10 @@ def build_snapshot(engine: Engine, now_utc: datetime) -> tuple[GaugeSample, ...]
         _latest_samples(row, emit)
         _window_samples(row, counts_by_resource.get(row.resource_id, ()), now_utc, emit)
 
-        values = sorted(durations_by_resource.get(row.resource_id, ()))
-        if values:
-            emit("tpu_latency_seconds", values[ceil(0.50 * len(values)) - 1] / 1000, quantile="0.50")
-        if len(values) >= 20:
-            emit("tpu_latency_seconds", values[ceil(0.95 * len(values)) - 1] / 1000, quantile="0.95")
+        p50, p95 = latency_percentiles(durations_by_resource.get(row.resource_id, ()))
+        if p50 is not None:
+            emit("tpu_latency_seconds", p50 / 1000, quantile="0.50")
+        if p95 is not None:
+            emit("tpu_latency_seconds", p95 / 1000, quantile="0.95")
 
     return tuple(samples)
